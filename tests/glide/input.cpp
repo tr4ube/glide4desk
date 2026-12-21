@@ -15,6 +15,25 @@ int main() {
     assert((1000+Glide::landingX(first))*2 < 3000);
     assert((2000+Glide::landingX(next))*2 > 3000);
 
+    Glide::Follow follow;
+    assert(follow.observe('L', -1, false) == 0);
+    assert(follow.observe('R', -1, false) == 1);
+    assert(follow.cause == Glide::Cause::Window);
+    assert(follow.observe('R', 1, false) == 0);
+    assert(follow.observe('l', 1, false) == -1);
+    assert(follow.cause == Glide::Cause::Pointer);
+    assert(follow.observe('L', -1, false) == 0);
+    assert(follow.observe('r', -1, true) == 0);
+    assert(follow.observe('r', -1, false) == 1);
+    assert(follow.observe('?', -1, false) == 0);
+    // Ignore a repeated old target after a manual switch and coalesce
+    // notifications during a drag or a rapid round trip.
+    assert(follow.observe('r', -1, false) == 0);
+    assert(follow.observe('L', -1, true) == 0);
+    assert(follow.observe('R', -1, true) == 0);
+    assert(follow.observe('L', -1, false) == 0);
+    assert(follow.pending == 0);
+
     Glide::Wheel wheel;
     assert(wheel.feed(-0.35f, 10) == 0);
     assert(wheel.feed(-0.45f, 20) == -1);

@@ -32,6 +32,12 @@ For a two-output niri host with F1 on the left and F2 on the right, set `GLIDE4D
 
 The client sends the focus shortcut directly after the Sunshine switch on the same ordered keyboard queue. It temporarily releases either Shift key held by the gesture and restores it after the shortcut. Release Shift before pressing Alt+2, since Alt+Shift+2 may move a window. Dragging skips focus follow. This uses no simulated mouse clicks.
 
+## Optional host notifications
+
+Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends one ASCII byte on change and repeats the current value every 250 ms. L/R signal focused output 1/2, l/r signal a pointer crossing. No other messages are accepted. The client never sends input data on this channel.
+
+Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. A held key, drag, inactive client or recent slide defers it. Without notifications, manual navigation stays available.
+
 ## Rendering and checks
 
 On D3D11VA a local GPU texture holds the preceding frame. After a switch request the renderer waits for an intra frame or 120 ms of incoming frames, then slides the new picture into place over 210 ms. The render thread fills otherwise idle V-sync ticks from the saved textures, even at low stream rates. When frame pacing is disabled it uses a timed wait instead. No additional host frames are requested. Sunshine does not confirm the active display to this code, so selecting the same output can animate the same image. The transition adds one GPU copy per normal frame and a second texture during a slide. Other renderers switch without animation.

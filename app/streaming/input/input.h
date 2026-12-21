@@ -103,6 +103,7 @@ public:
 
     void handleMouseMotionEvent(SDL_MouseMotionEvent* event);
     void followGlide(int ticket);
+    void followHost(char code);
 
     void handleMouseWheelEvent(SDL_MouseWheelEvent* event);
 
@@ -201,7 +202,8 @@ private:
     void releasePendingMouseCapture();
 
     void performSpecialKeyCombo(KeyCombo combo);
-    void glideTo(int direction);
+    void glideTo(int direction, Glide::Cause cause = Glide::Cause::Manual);
+    Glide::Follow m_Follow;
     Glide::DisplayLoop m_GlideLoop;
     Glide::Wheel m_GlideWheel;
     bool m_GlideLeft = false;

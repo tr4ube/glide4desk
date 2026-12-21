@@ -1,4 +1,5 @@
 #include "session.h"
+#include "glidefocus.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -2095,6 +2096,9 @@ void Session::exec()
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
 
+    GlideFocusReader focusReader;
+    focusReader.startForHost();
+
     // Hijack this thread to be the SDL main thread. We have to do this
     // because we want to suspend all Qt processing until the stream is over.
     SDL_Event event;
@@ -2138,6 +2142,9 @@ void Session::exec()
 
         case SDL_USEREVENT:
             switch (event.user.code) {
+            case Glide::focusEvent:
+                m_InputHandler->followHost(static_cast<char>(reinterpret_cast<intptr_t>(event.user.data1)));
+                break;
             case Glide::mouseEvent:
                 m_InputHandler->followGlide(static_cast<int>(reinterpret_cast<intptr_t>(event.user.data1)));
                 break;
@@ -2453,6 +2460,7 @@ void Session::exec()
     }
 
 DispatchDeferredCleanup:
+    focusReader.stop();
     // Switch back to synchronous logging mode
     StreamUtils::exitAsyncLoggingMode();
 

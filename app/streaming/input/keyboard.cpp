@@ -189,7 +189,17 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     }
 }
 
-void SdlInputHandler::glideTo(int direction)
+void SdlInputHandler::followHost(char code)
+{
+    if (!Glide::enabled.load() || !Glide::focusHost || !m_Window) return;
+    const bool blocked = !isCaptureActive() || !(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS) ||
+                         !m_KeysDown.isEmpty() || SDL_GetMouseState(nullptr, nullptr) ||
+                         !m_GlideLoop.canRepeat(SDL_GetTicks());
+    int output = m_Follow.observe(code, m_GlideLoop.current, blocked);
+    if (output) glideTo(output, m_Follow.cause);
+}
+
+void SdlInputHandler::glideTo(int direction, Glide::Cause cause)
 {
     // Only synthesize the missing keys. The actual Shift release will be sent
     // through handleKeyEvent, just as it is for an ordinary shifted key.
@@ -214,12 +224,15 @@ void SdlInputHandler::glideTo(int direction)
                                (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
         // Use the same reliable keyboard queue as the switch and the user's
         // next key. Waiting for video would let Alt+number arrive first.
-        if (Glide::focusHost && !dragging) {
+        // A host-originated switch must never feed another focus shortcut
+        // back to the compositor or warp a pointer crossing to the center.
+        if (cause == Glide::Cause::Manual) m_Follow.pending = 0;
+        if (cause == Glide::Cause::Manual && Glide::focusHost && !dragging) {
             bool sent = Glide::focusDisplay(output, leftShift, rightShift, sendKey);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
                         output < 0 ? "left" : "right", sent ? "queued" : "failed");
         }
-        Glide::pendingMouse.store(dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
+        Glide::pendingMouse.store(cause == Glide::Cause::Pointer || dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
         Glide::request.store(ticket);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", output < 0 ? 1 : 2);
     }

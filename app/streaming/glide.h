@@ -11,6 +11,30 @@ inline std::atomic<int> request{0};
 inline bool focusHost = false; // Main input thread only.
 inline std::atomic<int> pendingMouse{0};
 constexpr int mouseEvent = 201;
+constexpr int focusEvent = 202;
+enum class Cause { Manual, Window, Pointer };
+
+// Uppercase follows a newly focused window. Lowercase preserves the cursor
+// that has already crossed the physical boundary. Coalesce delayed echoes.
+struct Follow {
+    int seen = 0;
+    int pending = 0;
+    Cause cause = Cause::Manual;
+
+    int observe(char code, int current, bool blocked) {
+        int output = code=='L' || code=='l' ? -1 : code=='R' || code=='r' ? 1 : 0;
+        if (!output) return 0;
+        if (seen != output) {
+            seen = output;
+            pending = output;
+        }
+        cause = (code=='L' || code=='R') ? Cause::Window : Cause::Pointer;
+        if (output == current) pending = 0;
+        if (blocked || !pending) return 0;
+        pending = 0;
+        return output;
+    }
+};
 
 // A signed ticket distinguishes a quick left/right/left gesture from an
 // earlier request for the same output. Only the input thread issues tickets.
