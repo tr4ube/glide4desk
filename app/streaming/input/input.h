@@ -5,6 +5,7 @@
 
 #include "SDL_compat.h"
 
+#include "streaming/glide.h"
 #include <QSet>
 #include <QStringList>
 
@@ -199,6 +200,10 @@ private:
     void releasePendingMouseCapture();
 
     void performSpecialKeyCombo(KeyCombo combo);
+    void glideTo(int direction);
+    Glide::Wheel m_GlideWheel;
+    bool m_GlideLeft = false;
+    bool m_GlideRight = false;
 
     static
     Uint32 longPressTimerCallback(Uint32 interval, void* param);

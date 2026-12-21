@@ -116,6 +116,7 @@ D3D11VARenderer::~D3D11VARenderer()
     m_RenderD2RFence.Reset();
     m_RenderR2DFence.Reset();
 
+    m_Glide.reset();
     m_RenderTargetView.Reset();
     m_SwapChain.Reset();
 
@@ -792,6 +793,17 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
     // Render our video frame with the aspect-ratio adjusted viewport
     renderVideo(frame);
 
+    if (Glide::enabled.load()) {
+        ComPtr<ID3D11Texture2D> target;
+        if (SUCCEEDED(m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&target)))) {
+            m_RenderDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+            m_Glide.compose(m_RenderDevice.Get(), m_RenderDeviceContext.Get(), target.Get(),
+                            Glide::request.exchange(0), SDL_GetTicks(),
+                            frame->pict_type == AV_PICTURE_TYPE_I);
+            m_RenderDeviceContext->OMSetRenderTargets(1, m_RenderTargetView.GetAddressOf(), nullptr);
+        }
+    }
+
     // Render overlays on top of the video stream
     for (int i = 0; i < Overlay::OverlayMax; i++) {
         renderOverlay((Overlay::OverlayType)i);
@@ -1313,6 +1325,7 @@ bool D3D11VARenderer::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO stateInfo)
         }
         SDL_AtomicUnlock(&m_OverlayLock);
 
+        m_Glide.reset();
         // We must release all references to the back buffer
         m_RenderTargetView.Reset();
         m_RenderDeviceContext->Flush();

@@ -189,6 +189,26 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     }
 }
 
+void SdlInputHandler::glideTo(int direction)
+{
+    // Only synthesize the missing keys. The actual Shift release will be sent
+    // through handleKeyEvent, just as it is for an ordinary shifted key.
+    bool shiftHeld = false;
+    for (auto state : std::as_const(m_KeysDown)) {
+        int vk = GET_KEYPRESS_CODE(state) & 0xff;
+        if (vk != 0xA0 && vk != 0xA1) return;
+        shiftHeld = true;
+    }
+
+    if (Glide::switchDisplay(direction, shiftHeld, [](int vk, bool down) {
+        return LiSendKeyboardEvent2(short(0x8000 | vk),
+                                    down ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0, 0) == 0;
+    })) {
+        Glide::request.store(direction);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", direction < 0 ? 1 : 2);
+    }
+}
+
 void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
 {
     short keyCode;
@@ -200,6 +220,23 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         // Ignore repeat key down events
         SDL_assert(event->state == SDL_PRESSED);
         return;
+    }
+
+    auto sc = event->keysym.scancode;
+    if (sc == SDL_SCANCODE_LEFT || sc == SDL_SCANCODE_RIGHT) {
+        bool& consumed = sc == SDL_SCANCODE_LEFT ? m_GlideLeft : m_GlideRight;
+        if (event->state == SDL_RELEASED && consumed) {
+            consumed = false;
+            return;
+        }
+        if (event->state == SDL_PRESSED && Glide::enabled.load() && isCaptureActive() &&
+                (event->keysym.mod & KMOD_SHIFT) &&
+                !(event->keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) &&
+                qgetenv("GLIDE4DESK_ARROWS") == "1") {
+            consumed = true;
+            glideTo(sc == SDL_SCANCODE_LEFT ? -1 : 1);
+            return;
+        }
     }
 
     // Check for our special key combos
@@ -531,6 +568,8 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
 
 void SdlInputHandler::raiseAllKeys()
 {
+    m_GlideLeft = m_GlideRight = false;
+    m_GlideWheel = {};
     if (m_KeysDown.isEmpty()) {
         return;
     }

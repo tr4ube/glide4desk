@@ -13,6 +13,7 @@ extern "C" {
 #include <wrl/wrappers/corewrappers.h>
 
 #include <vector>
+#include "glided3d.h"
 
 class D3D11VARenderer : public IFFmpegRenderer
 {
@@ -59,6 +60,7 @@ private:
                                Microsoft::WRL::ComPtr<ID3D11Fence>& dev1Fence,
                                Microsoft::WRL::ComPtr<ID3D11Fence>& dev2Fence);
 
+    GlideD3D m_Glide;
     int m_DecoderSelectionPass;
     int m_DevicesWithFL11Support;
     int m_DevicesWithCodecSupport;

@@ -62,6 +62,17 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
         return;
     }
 
+    if (Glide::enabled.load() && (event->button == SDL_BUTTON_X1 || event->button == SDL_BUTTON_X2) &&
+            qgetenv("GLIDE4DESK_BUTTONS") == "1") {
+        if (event->state == SDL_PRESSED) {
+            glideTo(event->button == SDL_BUTTON_X1 ? -1 : 1);
+        }
+        else if (SDL_GetMouseState(nullptr, nullptr) == 0) {
+            releasePendingMouseCapture();
+        }
+        return;
+    }
+
     switch (event->button)
     {
         case SDL_BUTTON_LEFT:
@@ -203,6 +214,26 @@ void SdlInputHandler::handleMouseWheelEvent(SDL_MouseWheelEvent* event)
         SDL_GetMouseState(&mouseX, &mouseY);
         if (!isMouseInVideoRegion(mouseX, mouseY)) {
             // Ignore scroll events outside the video region
+            return;
+        }
+    }
+
+    const auto mods = SDL_GetModState();
+    // Precision touchpads report horizontal swipes as SDL wheel events.
+    // Opt in before consuming ordinary horizontal application scrolling.
+    static const bool swipe = qgetenv("GLIDE4DESK_SWIPE") == "1";
+    if (Glide::enabled.load() && !(mods & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))) {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        float x = event->preciseX, y = event->preciseY;
+#else
+        float x = float(event->x), y = float(event->y);
+#endif
+        const bool horizontal = SDL_fabsf(x) > SDL_fabsf(y);
+        if ((mods & KMOD_SHIFT) || (swipe && horizontal)) {
+            float delta = horizontal ? x : -y;
+            if (event->direction == SDL_MOUSEWHEEL_FLIPPED) delta = -delta;
+            int direction = m_GlideWheel.feed(delta, SDL_GetTicks());
+            if (direction) glideTo(direction);
             return;
         }
     }

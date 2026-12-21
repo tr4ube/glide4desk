@@ -1844,6 +1844,10 @@ void Session::start()
 
     // Initialize the gamepad code with our preferences
     // NB: m_InputHandler must be initialize before starting the connection.
+#ifdef Q_OS_WIN
+    Glide::request.store(0);
+    Glide::enabled.store(!m_Computer->isNvidiaServerSoftware && qgetenv("GLIDE4DESK") != "0");
+#endif
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);
 
     // Kick off the async connection thread then return to the caller to pump the event loop
@@ -1874,6 +1878,8 @@ void Session::dispatchDeferredCleanup()
     // Destroy the input handler now. This must be destroyed
     // before allowing the UI to continue execution or it could
     // interfere with SdlGamepadKeyNavigation.
+    Glide::enabled.store(false);
+    Glide::request.store(0);
     delete m_InputHandler;
     m_InputHandler = nullptr;
 
