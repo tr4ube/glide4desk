@@ -4,6 +4,10 @@ This Windows fork uses Sunshine's existing two-monitor shortcuts. The host captu
 
 Use the upstream Windows build instructions with the same Qt runtime as your build. In a separate deployment directory rename the built Moonlight.exe to glide4desk.exe and copy in scripts/GlidePlus.cmd. Standard installs share Moonlight settings and pairings. Leave the original installation intact and disconnect an existing stream before switching clients.
 
+## Windows shortcuts
+
+Direct launches, including taskbar pins, read an optional `glide4desk.ini` beside the executable. Put the GLIDE4DESK variables documented below in the [General] section. Existing process environment values take precedence. This profile only sets the supported glide4desk options. Moonlight settings and pairings continue to use the original namespace.
+
 ## Controls
 
 Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the two displays. A burst of wheel ticks triggers one request. Holding Shift + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.

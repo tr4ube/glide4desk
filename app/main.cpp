@@ -810,6 +810,25 @@ int main(int argc, char *argv[])
 
     QGuiApplication app(argc, argv);
 
+#ifdef Q_OS_WIN
+    // Preserve Moonlight's settings and pairing namespace. Read only our
+    // own options from a profile next to the executable, including when
+    // launched directly from a pinned shortcut. Explicit environment wins.
+    app.setApplicationDisplayName(QStringLiteral("glide4desk"));
+    const QString profile = QCoreApplication::applicationDirPath() + "/glide4desk.ini";
+    if (QFile::exists(profile)) {
+        QSettings glide(profile, QSettings::IniFormat);
+        for (const char* key : {"GLIDE4DESK", "GLIDE4DESK_ARROWS", "GLIDE4DESK_SWIPE",
+                                "GLIDE4DESK_BUTTONS", "GLIDE4DESK_FOCUS_HOST",
+                                "GLIDE4DESK_FOLLOW_IP", "GLIDE4DESK_FOLLOW"}) {
+            const auto value = glide.value(QString::fromLatin1(key)).toString().toUtf8();
+            if (!value.isEmpty() && !qEnvironmentVariableIsSet(key)) {
+                qputenv(key, value);
+            }
+        }
+    }
+#endif
+
 #ifdef Q_OS_DARWIN
     // macOS defaults "Keyboard navigation" to text fields and lists only, which
     // prevents Tab (and the gamepad navigation that synthesizes it) from moving
@@ -973,7 +992,11 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_DARWIN
     // Set the window icon except on macOS where we want to keep the
     // modified macOS 11 style rounded corner icon.
+#ifdef Q_OS_WIN
+    app.setWindowIcon(QIcon(":/res/glide4desk.svg"));
+#else
     app.setWindowIcon(QIcon(":/res/moonlight.svg"));
+#endif
 #endif
 
     // This is necessary to show our icon correctly on Wayland
