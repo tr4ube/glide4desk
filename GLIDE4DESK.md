@@ -10,7 +10,7 @@ Direct launches, including taskbar pins, read an optional `glide4desk.ini` besid
 
 ## Controls
 
-Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the two displays. A burst of wheel ticks triggers one request. Holding Shift + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
+Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the two displays. A burst of wheel ticks triggers one request. Holding Ctrl + Alt + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
 
 Each stream starts with the first Sunshine output assumed active. The client alternates F2 and F1 and tracks successful enqueueing of switch commands. Pointer and focus follow the target independently of slide direction. If the server starts on another output or a switch is lost, use Ctrl + Alt + Shift + F1 or F2 to resynchronize. Check the host monitor list if physical order differs.
 
@@ -18,11 +18,11 @@ GlidePlus.cmd also enables these bindings for its process only.
 
 | Variable set to 1 | Slide left | Slide right |
 | --- | --- | --- |
-| GLIDE4DESK_ARROWS | Shift + Left | Shift + Right |
+| GLIDE4DESK_ARROWS | Ctrl + Alt + Left | Ctrl + Alt + Right |
 | GLIDE4DESK_BUTTONS | Mouse X1 | Mouse X2 |
 | GLIDE4DESK_SWIPE | Horizontal wheel left | Horizontal wheel right |
 
-These bindings consume the corresponding application inputs, including text selection and browser history navigation. Touchpads must deliver horizontal scroll events to SDL. Swipe direction depends on device settings. Set GLIDE4DESK=0 to disable all changes. Use shortcuts with no other keys held except Shift.
+These bindings consume the corresponding application inputs, including browser history navigation. Shift + Left/Right pass through for editing and IME use. Touchpads must deliver horizontal scroll events to SDL. Swipe direction depends on device settings. Set GLIDE4DESK=0 to disable all changes. Release unrelated keys before switching.
 
 ## Pointer follow
 
@@ -34,7 +34,7 @@ The client cancels pending repositioning on focus loss, a new click or a superse
 
 For a two-output niri host with F1 on the left and F2 on the right, set `GLIDE4DESK_FOCUS_HOST` to the exact host name shown by Moonlight before starting this client. This is off by default. Only use it if Ctrl+Super+Left and Ctrl+Super+Right focus the respective monitors in the host compositor. Do not combine it with host-side automatic focus switching.
 
-The client sends the focus shortcut directly after the Sunshine switch on the same ordered keyboard queue. It temporarily releases either Shift key held by the gesture and restores it after the shortcut. Release Shift before pressing Alt+2, since Alt+Shift+2 may move a window. Dragging skips focus follow. This uses no simulated mouse clicks.
+The client sends the focus shortcut directly after the Sunshine switch on the same ordered keyboard queue. For the arrow gesture, it keeps Ctrl held and temporarily releases and restores Alt during the focus chord. For Shift + wheel, it temporarily releases and restores Shift. Release Shift before pressing Alt+2, since Alt+Shift+2 may move a window. Dragging skips focus follow. This uses no simulated mouse clicks.
 
 ## Optional host notifications
 
@@ -44,7 +44,7 @@ Window activation selects the corresponding video and follows with the pointer. 
 
 ## Input recovery
 
-While the stream is focused and input capture is requested, the Windows client periodically checks only keys already recorded as pressed by Moonlight. If the window reports a key up twice at least 160 ms apart, it sends the missing release and clears that entry. Held keys have no expiry. A new press cancels the previous check. The log records only the count of recovered keys. Explicitly releasing mouse capture disables automatic recapture.
+While the stream is focused and input capture is requested, the Windows client periodically checks only keys already recorded as pressed by Moonlight. If the Windows message queue and SDL both report the original key up twice at least 160 ms apart, it sends the missing release and clears that entry. Held keys have no expiry. A new press cancels the previous check. The log records only the count of recovered keys. Explicitly releasing mouse capture disables automatic recapture.
 
 If switching still stalls, toggle capture with Ctrl + Alt + Shift + Z, release the keys and repeat if necessary to restore capture.
 

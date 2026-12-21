@@ -197,7 +197,6 @@ void SdlInputHandler::reconcileGlideInput()
 #ifdef Q_OS_WIN
     if (!Glide::enabled.load() || !m_Window || !m_CaptureRequested ||
             !(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS)) {
-        m_ReleaseWatch.reset();
         return;
     }
 
@@ -209,13 +208,16 @@ void SdlInputHandler::reconcileGlideInput()
     if (m_KeysDown.isEmpty() || SDL_HasEvents(SDL_KEYDOWN, SDL_KEYUP)) return;
 
     const Uint32 now = SDL_GetTicks();
+    int count = 0;
+    const Uint8* keyboard = SDL_GetKeyboardState(&count);
+    if (!keyboard) return;
     int recovered = 0;
     for (auto it = m_KeysDown.begin(); it != m_KeysDown.end();) {
         const auto state = *it;
         const int vk = GET_KEYPRESS_CODE(state) & 0xff;
         // Use this window's message-queue state. Ignore lock toggle bits.
         const bool pressed = (GetKeyState(vk) & 0x8000) != 0;
-        if (!m_ReleaseWatch.released(state, pressed, now) ||
+        if (!m_ReleaseWatch.released(state, pressed, now, keyboard, count) ||
                 LiSendKeyboardEvent2(GET_KEYPRESS_CODE(state), KEY_ACTION_UP,
                                      GET_KEYPRESS_EXTENDED_MODIFIER(state),
                                      GET_KEYPRESS_FLAGS(state)) != 0) {
@@ -261,20 +263,29 @@ void SdlInputHandler::glideTo(int direction, Glide::Cause cause)
     // Only synthesize the missing keys. The actual Shift release will be sent
     // through handleKeyEvent, just as it is for an ordinary shifted key.
     bool leftShift = false, rightShift = false;
+    bool ctrl = false, leftAlt = false, rightAlt = false;
     for (auto state : std::as_const(m_KeysDown)) {
         int vk = GET_KEYPRESS_CODE(state) & 0xff;
-        if (vk != 0xA0 && vk != 0xA1) return;
-        if (vk == 0xA0) leftShift = true;
-        else rightShift = true;
+        switch (vk) {
+        case 0xA0: leftShift = true; break;
+        case 0xA1: rightShift = true; break;
+        case 0xA2: case 0xA3: ctrl = true; break;
+        case 0xA4: leftAlt = true; break;
+        case 0xA5: rightAlt = true; break;
+        default: return;
+        }
     }
+    const bool chordHeld = Glide::arrowGesture(ctrl, leftAlt || rightAlt,
+                                               leftShift || rightShift, false);
+    if ((ctrl || leftAlt || rightAlt) && !chordHeld) return;
 
     auto sendKey = [](int vk, bool down) {
-        const bool extended = vk == 0x5b || vk == 0x25 || vk == 0x27;
+        const bool extended = vk == 0x5b || vk == 0x25 || vk == 0x27 || vk == 0xa5;
         return LiSendKeyboardEvent2(short(0x8000 | vk),
                                     down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                                     extended ? MODIFIER_EXTENDED : 0, 0) == 0;
     };
-    if (m_GlideLoop.advance(leftShift || rightShift, SDL_GetTicks(), sendKey)) {
+    if (m_GlideLoop.advance(leftShift || rightShift, SDL_GetTicks(), sendKey, chordHeld)) {
         const int output = m_GlideLoop.current;
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
@@ -285,7 +296,8 @@ void SdlInputHandler::glideTo(int direction, Glide::Cause cause)
         // back to the compositor or warp a pointer crossing to the center.
         if (cause == Glide::Cause::Manual) m_Follow.pending = 0;
         if (cause == Glide::Cause::Manual && Glide::focusHost && !dragging) {
-            bool sent = Glide::focusDisplay(output, leftShift, rightShift, sendKey);
+            bool sent = chordHeld ? Glide::focusWithCtrlAlt(output, leftAlt, rightAlt, sendKey)
+                                  : Glide::focusDisplay(output, leftShift, rightShift, sendKey);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
                         output < 0 ? "left" : "right", sent ? "queued" : "failed");
         }
@@ -310,8 +322,8 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
             return;
         }
         if (event->state == SDL_PRESSED && Glide::enabled.load() && isCaptureActive() &&
-                (event->keysym.mod & KMOD_SHIFT) &&
-                !(event->keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) &&
+                Glide::arrowGesture(event->keysym.mod & KMOD_CTRL, event->keysym.mod & KMOD_ALT,
+                                    event->keysym.mod & KMOD_SHIFT, event->keysym.mod & KMOD_GUI) &&
                 qgetenv("GLIDE4DESK_ARROWS") == "1") {
             // Only repeat a gesture that started here. Keep normal text
             // selection and previously forwarded arrow keys paired.
@@ -637,13 +649,14 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     flags = shouldNotConvertToScanCodeOnServer ? SS_KBE_FLAG_NON_NORMALIZED : 0;
 
     // A fresh press cancels recovery of an older press of this same key.
-    m_ReleaseWatch.forget(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
-    // Track the key state so we always know which keys are down
+    const auto state = MAKE_KEYPRESS_STATE(keyCode, modifiers, flags);
     if (event->state == SDL_PRESSED) {
-        m_KeysDown.insert(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
+        m_ReleaseWatch.pressed(state, sc);
+        m_KeysDown.insert(state);
     }
     else {
-        m_KeysDown.remove(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
+        m_ReleaseWatch.forget(state);
+        m_KeysDown.remove(state);
     }
 
     int result = LiSendKeyboardEvent2(keyCode,

@@ -45,6 +45,57 @@ int main() {
     assert(watch.released(staleKey, false, 140));
     for (int i=0; i<100; ++i) assert(!watch.released(shift, true, i*200));
 
+    // Reproduce the old false release when the Win32 queue says up
+    // but SDL still sees the captured physical key held.
+    uint8_t keyboard[256]{};
+    constexpr int leftAlt = 226;
+    constexpr uint32_t alt = 0x80a4;
+    watch.pressed(alt, leftAlt);
+    keyboard[leftAlt] = 1;
+    for (uint32_t ms=0; ms<10000; ms+=200)
+        assert(!watch.released(alt, false, ms, keyboard, 256));
+    keyboard[leftAlt] = 0;
+    assert(!watch.released(alt, false, 10000, keyboard, 256));
+    keyboard[leftAlt] = 1;
+    assert(!watch.released(alt, false, 10200, keyboard, 256));
+    keyboard[leftAlt] = 0;
+    assert(!watch.released(alt, true, 10400, keyboard, 256));
+    assert(!watch.released(alt, false, 10600, keyboard, 256));
+    assert(watch.released(alt, false, 10800, keyboard, 256));
+    watch.forget(alt);
+    assert(!watch.released(alt, false, 11000, keyboard, 256));
+
+    for (unsigned mask=0; mask<16; ++mask) {
+        assert(Glide::arrowGesture(mask&1, mask&2, mask&4, mask&8) == (mask==3));
+    }
+    for (int altMask=1; altMask<4; ++altMask) {
+        bool down[256]{};
+        down[0xa2] = true;
+        down[0xa4] = altMask&1;
+        down[0xa5] = altMask&2;
+        Glide::DisplayLoop ring;
+        auto sendHeld = [&](int vk, bool pressed) {
+            assert(down[vk] != pressed);
+            down[vk] = pressed;
+            if (pressed && (vk==0x70 || vk==0x71))
+                assert(down[0xa2] && (down[0xa4] || down[0xa5]) && down[0xa0]);
+            if (pressed && (vk==0x25 || vk==0x27))
+                assert(down[0xa2] && down[0x5b] && !down[0xa4] && !down[0xa5] && !down[0xa0]);
+            return true;
+        };
+        for (unsigned i=1; i<=6; ++i) {
+            assert(ring.advance(false, i*500, sendHeld, true));
+            assert(Glide::focusWithCtrlAlt(ring.current, altMask&1, altMask&2, sendHeld));
+            assert(down[0xa2] && down[0xa4]==bool(altMask&1) && down[0xa5]==bool(altMask&2));
+        }
+        sendHeld(0xa2, false);
+        for (int i=0; i<5; ++i) {
+            sendHeld(0x32, true);
+            assert((down[0xa4] || down[0xa5]) && !down[0xa2] && !down[0xa0]);
+            sendHeld(0x32, false);
+        }
+    }
+
     Glide::Follow follow;
     assert(follow.observe('L', -1, false) == 0);
     assert(follow.observe('R', -1, false) == 1);

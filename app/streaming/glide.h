@@ -72,16 +72,21 @@ struct Wheel {
     }
 };
 
+inline bool arrowGesture(bool ctrl, bool alt, bool shift, bool gui) {
+    return ctrl && alt && !shift && !gui;
+}
+
 // Sunshine checks the physical modifier state *before* processing F1/F2.
 // Never release a modifier that was already held by the user.
 template<typename Send>
-bool switchDisplay(int direction, bool shiftHeld, Send send) {
+bool switchDisplay(int direction, bool shiftHeld, Send send, bool chordHeld = false) {
     constexpr int shift = 0xA0, ctrl = 0xA2, alt = 0xA4;
     const int fn = direction < 0 ? 0x70 : 0x71;
     const bool addedShift = !shiftHeld && send(shift, true);
-    const bool addedCtrl = (shiftHeld || addedShift) && send(ctrl, true);
+    const bool ready = shiftHeld || addedShift;
+    const bool addedCtrl = !chordHeld && ready && send(ctrl, true);
     const bool addedAlt = addedCtrl && send(alt, true);
-    const bool sent = addedAlt && send(fn, true);
+    const bool sent = ready && (chordHeld || addedAlt) && send(fn, true);
     if (sent) send(fn, false);
     if (addedAlt) send(alt, false);
     if (addedCtrl) send(ctrl, false);
@@ -101,8 +106,8 @@ struct DisplayLoop {
     }
 
     template<typename Send>
-    bool advance(bool shiftHeld, uint32_t now, Send send) {
-        if (!switchDisplay(-current, shiftHeld, send)) return false;
+    bool advance(bool shiftHeld, uint32_t now, Send send, bool chordHeld = false) {
+        if (!switchDisplay(-current, shiftHeld, send, chordHeld)) return false;
         current = -current;
         lastStep = now;
         return true;
@@ -127,6 +132,23 @@ bool focusDisplay(int direction, bool leftShift, bool rightShift, Send send) {
     if (addedCtrl) send(ctrl, false);
     if (liftedRight) send(right, true);
     if (liftedLeft) send(left, true);
+    return sent;
+}
+
+// Ctrl remains down throughout. niri's focus chord does not include Alt,
+// so temporarily lift and restore only the Alt sides the user is holding.
+template<typename Send>
+bool focusWithCtrlAlt(int output, bool leftAlt, bool rightAlt, Send send) {
+    const int arrow = output < 0 ? 0x25 : 0x27;
+    const bool liftedLeft = leftAlt && send(0xa4, false);
+    const bool liftedRight = rightAlt && send(0xa5, false);
+    const bool ready = (!leftAlt || liftedLeft) && (!rightAlt || liftedRight);
+    const bool super = ready && send(0x5b, true);
+    const bool sent = super && send(arrow, true);
+    if (sent) send(arrow, false);
+    if (super) send(0x5b, false);
+    if (liftedRight) send(0xa5, true);
+    if (liftedLeft) send(0xa4, true);
     return sent;
 }
 
