@@ -96,6 +96,33 @@ int main() {
         }
     }
 
+    // v7 regression: a missed key-up can leave both SDL and Moonlight
+    // thinking an ordinary key is down indefinitely. Never force it up,
+    // but keep manual navigation and both follow modes operational.
+    for (int vk : {0x14, 0x1c, 0x20, 0x25, 0x32, 0x41, 0xba}) {
+        Glide::NavigationKeys stuck;
+        stuck.add(vk);
+        assert(stuck.manualAllowed() && !stuck.chordHeld());
+        assert(stuck.deferFollow(1399, 1000));
+        assert(!stuck.deferFollow(1400, 1000));
+        assert(!stuck.deferFollow(500, 0xfffffff0u));
+        Glide::Follow flow;
+        assert(flow.observe('l', 1, stuck.deferFollow(1050, 1000)) == 0);
+        assert(flow.observe('l', 1, stuck.deferFollow(1400, 1000)) == -1);
+        assert(flow.cause == Glide::Cause::Pointer);
+        assert(flow.observe('R', -1, stuck.deferFollow(3000, 1000)) == 1);
+        assert(flow.cause == Glide::Cause::Window);
+        auto wheelShift = stuck;
+        wheelShift.add(0xa0);
+        assert(wheelShift.manualAllowed() && wheelShift.shifted());
+        stuck.add(0xa4);
+        assert(!stuck.manualAllowed() && stuck.deferFollow(30000, 1000));
+        stuck.add(0xa2);
+        assert(stuck.manualAllowed() && stuck.chordHeld());
+        stuck.add(0x5b);
+        assert(!stuck.manualAllowed());
+    }
+
     Glide::Follow follow;
     assert(follow.observe('L', -1, false) == 0);
     assert(follow.observe('R', -1, false) == 1);
@@ -137,6 +164,16 @@ int main() {
         return vk != 0xa4 && send(vk,down);
     }));
     assert((events == std::vector<int>{0xa2,-0xa2}));
+
+    Glide::Follow retry;
+    Glide::DisplayLoop sendLoop;
+    const int request = retry.observe('R', sendLoop.current, false);
+    assert(request == 1);
+    if (!sendLoop.advance(false, 1000, [](int, bool){return false;})) retry.pending = request;
+    assert(sendLoop.current == -1);
+    assert(retry.observe('R', sendLoop.current, false) == 1);
+    assert(sendLoop.advance(false, 1250, send) && sendLoop.current == 1);
+    assert(retry.observe('R', sendLoop.current, false) == 0);
 
     // Repeated gestures wrap in both directions. F-key, pointer and
     // focus all follow the destination, but the slide follows the gesture.

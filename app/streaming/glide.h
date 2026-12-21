@@ -76,6 +76,34 @@ inline bool arrowGesture(bool ctrl, bool alt, bool shift, bool gui) {
     return ctrl && alt && !shift && !gui;
 }
 
+// A missing ordinary key-up must not disable display navigation. Track
+// shortcut modifiers separately from the set used to release remote keys.
+struct NavigationKeys {
+    bool leftShift = false, rightShift = false;
+    bool ctrl = false, leftAlt = false, rightAlt = false, gui = false;
+    bool ordinary = false;
+
+    void add(int vk) {
+        switch (vk) {
+        case 0xa0: leftShift = true; break;
+        case 0xa1: rightShift = true; break;
+        case 0xa2: case 0xa3: ctrl = true; break;
+        case 0xa4: leftAlt = true; break;
+        case 0xa5: rightAlt = true; break;
+        case 0x5b: case 0x5c: gui = true; break;
+        default: ordinary = true; break;
+        }
+    }
+
+    bool shifted() const { return leftShift || rightShift; }
+    bool alt() const { return leftAlt || rightAlt; }
+    bool chordHeld() const { return arrowGesture(ctrl, alt(), shifted(), gui); }
+    bool manualAllowed() const { return !gui && ((!ctrl && !alt()) || chordHeld()); }
+    bool deferFollow(uint32_t now, uint32_t lastKeyChange) const {
+        return gui || shifted() || ctrl || alt() || (ordinary && now - lastKeyChange < 400);
+    }
+};
+
 // Sunshine checks the physical modifier state *before* processing F1/F2.
 // Never release a modifier that was already held by the user.
 template<typename Send>

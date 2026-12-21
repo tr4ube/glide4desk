@@ -248,44 +248,50 @@ void SdlInputHandler::reconcileGlideInput()
 #endif
 }
 
+Glide::NavigationKeys SdlInputHandler::navigationKeys() const
+{
+    Glide::NavigationKeys keys;
+    for (auto state : m_KeysDown) keys.add(GET_KEYPRESS_CODE(state) & 0xff);
+    return keys;
+}
+
 void SdlInputHandler::followHost(char code)
 {
     if (!Glide::enabled.load() || !Glide::focusHost || !m_Window) return;
-    const bool blocked = !isCaptureActive() || !(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS) ||
-                         !m_KeysDown.isEmpty() || SDL_GetMouseState(nullptr, nullptr) ||
-                         !m_GlideLoop.canRepeat(SDL_GetTicks());
-    int output = m_Follow.observe(code, m_GlideLoop.current, blocked);
-    if (output) glideTo(output, m_Follow.cause);
+    const Uint32 now = SDL_GetTicks();
+    const bool capture = isCaptureActive() && (SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS);
+    const bool buttons = SDL_GetMouseState(nullptr, nullptr) != 0;
+    const bool keys = navigationKeys().deferFollow(now, m_LastKeyChange);
+    const bool blocked = !capture || buttons || keys || !m_GlideLoop.canRepeat(now);
+    const int output = m_Follow.observe(code, m_GlideLoop.current, blocked);
+    if (output && !glideTo(output, m_Follow.cause)) {
+        // Retain the request for the next heartbeat on temporary send failure.
+        m_Follow.pending = output;
+    }
+    const bool deferred = m_Follow.pending && (!capture || buttons || keys);
+    if (deferred != m_FollowDeferred) {
+        m_FollowDeferred = deferred;
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: follow %s",
+                    !deferred ? "resumed" : !capture ? "waiting for capture" :
+                    buttons ? "waiting for mouse release" : "waiting for keyboard");
+    }
 }
 
-void SdlInputHandler::glideTo(int direction, Glide::Cause cause)
+bool SdlInputHandler::glideTo(int direction, Glide::Cause cause)
 {
-    // Only synthesize the missing keys. The actual Shift release will be sent
-    // through handleKeyEvent, just as it is for an ordinary shifted key.
-    bool leftShift = false, rightShift = false;
-    bool ctrl = false, leftAlt = false, rightAlt = false;
-    for (auto state : std::as_const(m_KeysDown)) {
-        int vk = GET_KEYPRESS_CODE(state) & 0xff;
-        switch (vk) {
-        case 0xA0: leftShift = true; break;
-        case 0xA1: rightShift = true; break;
-        case 0xA2: case 0xA3: ctrl = true; break;
-        case 0xA4: leftAlt = true; break;
-        case 0xA5: rightAlt = true; break;
-        default: return;
-        }
+    const auto keys = navigationKeys();
+    if (!keys.manualAllowed()) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: conflicting modifiers");
+        return false;
     }
-    const bool chordHeld = Glide::arrowGesture(ctrl, leftAlt || rightAlt,
-                                               leftShift || rightShift, false);
-    if ((ctrl || leftAlt || rightAlt) && !chordHeld) return;
-
+    const bool chordHeld = keys.chordHeld();
     auto sendKey = [](int vk, bool down) {
         const bool extended = vk == 0x5b || vk == 0x25 || vk == 0x27 || vk == 0xa5;
         return LiSendKeyboardEvent2(short(0x8000 | vk),
                                     down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                                     extended ? MODIFIER_EXTENDED : 0, 0) == 0;
     };
-    if (m_GlideLoop.advance(leftShift || rightShift, SDL_GetTicks(), sendKey, chordHeld)) {
+    if (m_GlideLoop.advance(keys.shifted(), SDL_GetTicks(), sendKey, chordHeld)) {
         const int output = m_GlideLoop.current;
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
@@ -296,15 +302,18 @@ void SdlInputHandler::glideTo(int direction, Glide::Cause cause)
         // back to the compositor or warp a pointer crossing to the center.
         if (cause == Glide::Cause::Manual) m_Follow.pending = 0;
         if (cause == Glide::Cause::Manual && Glide::focusHost && !dragging) {
-            bool sent = chordHeld ? Glide::focusWithCtrlAlt(output, leftAlt, rightAlt, sendKey)
-                                  : Glide::focusDisplay(output, leftShift, rightShift, sendKey);
+            bool sent = chordHeld ? Glide::focusWithCtrlAlt(output, keys.leftAlt, keys.rightAlt, sendKey)
+                                  : Glide::focusDisplay(output, keys.leftShift, keys.rightShift, sendKey);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
                         output < 0 ? "left" : "right", sent ? "queued" : "failed");
         }
         Glide::pendingMouse.store(cause == Glide::Cause::Pointer || dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
         Glide::request.store(ticket);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", output < 0 ? 1 : 2);
+        return true;
     }
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: switch could not be queued");
+    return false;
 }
 
 void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
@@ -649,6 +658,7 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     flags = shouldNotConvertToScanCodeOnServer ? SS_KBE_FLAG_NON_NORMALIZED : 0;
 
     // A fresh press cancels recovery of an older press of this same key.
+    m_LastKeyChange = SDL_GetTicks();
     const auto state = MAKE_KEYPRESS_STATE(keyCode, modifiers, flags);
     if (event->state == SDL_PRESSED) {
         m_ReleaseWatch.pressed(state, sc);

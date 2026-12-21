@@ -40,11 +40,13 @@ The client sends the focus shortcut directly after the Sunshine switch on the sa
 
 Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends one ASCII byte on change and repeats the current value every 250 ms. L/R signal focused output 1/2, l/r signal a pointer crossing. No other messages are accepted. The client never sends input data on this channel.
 
-Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. A held key, drag, inactive client or recent slide defers it. Without notifications, manual navigation stays available.
+Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. Held modifiers, a drag, an inactive client or a recent slide defer it. Ordinary keys defer automatic follow for at most 400 ms after the most recent key change. They never veto a manual gesture. Without notifications, manual navigation stays available.
 
 ## Input recovery
 
 While the stream is focused and input capture is requested, the Windows client periodically checks only keys already recorded as pressed by Moonlight. If the Windows message queue and SDL both report the original key up twice at least 160 ms apart, it sends the missing release and clears that entry. Held keys have no expiry. A new press cancels the previous check. The log records only the count of recovered keys. Explicitly releasing mouse capture disables automatic recapture.
+
+Navigation now treats modifier state separately. Even if SDL never reports an ordinary key release, an explicit switch can proceed and a deferred automatic target can resume without forcing the held key up. If a switch cannot be queued, automatic follow retries on the next target notification. Logs distinguish waiting for keyboard, mouse and capture without recording key values.
 
 If switching still stalls, toggle capture with Ctrl + Alt + Shift + Z, release the keys and repeat if necessary to restore capture.
 

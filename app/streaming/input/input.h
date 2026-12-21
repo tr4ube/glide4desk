@@ -204,7 +204,10 @@ private:
     void releasePendingMouseCapture();
 
     void performSpecialKeyCombo(KeyCombo combo);
-    void glideTo(int direction, Glide::Cause cause = Glide::Cause::Manual);
+    Glide::NavigationKeys navigationKeys() const;
+    bool glideTo(int direction, Glide::Cause cause = Glide::Cause::Manual);
+    Uint32 m_LastKeyChange = 0;
+    bool m_FollowDeferred = false;
     Glide::ReleaseWatch m_ReleaseWatch;
     bool m_CaptureRequested = false;
     Glide::Follow m_Follow;
