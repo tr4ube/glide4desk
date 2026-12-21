@@ -5,6 +5,9 @@
 
 #include <string.h>
 #include <utility>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 #define VK_0 0x30
 #define VK_A 0x41
@@ -187,6 +190,60 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     default:
         Q_UNREACHABLE();
     }
+}
+
+void SdlInputHandler::reconcileGlideInput()
+{
+#ifdef Q_OS_WIN
+    if (!Glide::enabled.load() || !m_Window || !m_CaptureRequested ||
+            !(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS)) {
+        m_ReleaseWatch.reset();
+        return;
+    }
+
+    // An explicit ungrab clears m_CaptureRequested. Never recapture it.
+    if (!isCaptureActive()) {
+        setCaptureActive(true);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: restored input capture");
+    }
+    if (m_KeysDown.isEmpty() || SDL_HasEvents(SDL_KEYDOWN, SDL_KEYUP)) return;
+
+    const Uint32 now = SDL_GetTicks();
+    int recovered = 0;
+    for (auto it = m_KeysDown.begin(); it != m_KeysDown.end();) {
+        const auto state = *it;
+        const int vk = GET_KEYPRESS_CODE(state) & 0xff;
+        // Use this window's message-queue state. Ignore lock toggle bits.
+        const bool pressed = (GetKeyState(vk) & 0x8000) != 0;
+        if (!m_ReleaseWatch.released(state, pressed, now) ||
+                LiSendKeyboardEvent2(GET_KEYPRESS_CODE(state), KEY_ACTION_UP,
+                                     GET_KEYPRESS_EXTENDED_MODIFIER(state),
+                                     GET_KEYPRESS_FLAGS(state)) != 0) {
+            ++it;
+            continue;
+        }
+        // Repair stale SDL modifiers too, or Shift+Arrow can still be
+        // interpreted as Ctrl/Alt+Shift+Arrow after a missed release.
+        SDL_Keymod mod = KMOD_NONE;
+        switch (vk) {
+        case VK_LSHIFT: mod = KMOD_LSHIFT; break;
+        case VK_RSHIFT: mod = KMOD_RSHIFT; break;
+        case VK_LCONTROL: mod = KMOD_LCTRL; break;
+        case VK_RCONTROL: mod = KMOD_RCTRL; break;
+        case VK_LMENU: mod = KMOD_LALT; break;
+        case VK_RMENU: mod = KMOD_RALT; break;
+        case VK_LWIN: mod = KMOD_LGUI; break;
+        case VK_RWIN: mod = KMOD_RGUI; break;
+        }
+        if (mod != KMOD_NONE) SDL_SetModState(SDL_Keymod(SDL_GetModState() & ~mod));
+        m_ReleaseWatch.forget(state);
+        it = m_KeysDown.erase(it);
+        ++recovered;
+    }
+    if (recovered) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: cleared %d stale key states", recovered);
+    }
+#endif
 }
 
 void SdlInputHandler::followHost(char code)
@@ -579,6 +636,8 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     keyCode |= 0x8000;
     flags = shouldNotConvertToScanCodeOnServer ? SS_KBE_FLAG_NON_NORMALIZED : 0;
 
+    // A fresh press cancels recovery of an older press of this same key.
+    m_ReleaseWatch.forget(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
     // Track the key state so we always know which keys are down
     if (event->state == SDL_PRESSED) {
         m_KeysDown.insert(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
@@ -604,6 +663,7 @@ void SdlInputHandler::raiseAllKeys()
     Glide::pendingMouse.store(0);
     m_GlideLeft = m_GlideRight = false;
     m_GlideWheel = {};
+    m_ReleaseWatch.reset();
     if (m_KeysDown.isEmpty()) {
         return;
     }

@@ -230,6 +230,7 @@ HEADERS += \
     streaming/glide.h \
     streaming/glidefocus.h \
     streaming/input/input.h \
+    streaming/input/releasewatch.h \
     streaming/session.h \
     streaming/audio/renderers/renderer.h \
     streaming/audio/renderers/sdl.h \

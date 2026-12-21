@@ -6,6 +6,7 @@
 #include "SDL_compat.h"
 
 #include "streaming/glide.h"
+#include "releasewatch.h"
 #include <QSet>
 #include <QStringList>
 
@@ -104,6 +105,7 @@ public:
     void handleMouseMotionEvent(SDL_MouseMotionEvent* event);
     void followGlide(int ticket);
     void followHost(char code);
+    void reconcileGlideInput();
 
     void handleMouseWheelEvent(SDL_MouseWheelEvent* event);
 
@@ -203,6 +205,8 @@ private:
 
     void performSpecialKeyCombo(KeyCombo combo);
     void glideTo(int direction, Glide::Cause cause = Glide::Cause::Manual);
+    Glide::ReleaseWatch m_ReleaseWatch;
+    bool m_CaptureRequested = false;
     Glide::Follow m_Follow;
     Glide::DisplayLoop m_GlideLoop;
     Glide::Wheel m_GlideWheel;

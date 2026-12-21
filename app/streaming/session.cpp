@@ -2098,11 +2098,19 @@ void Session::exec()
 
     GlideFocusReader focusReader;
     focusReader.startForHost();
+    Uint32 lastInputCheck = SDL_GetTicks();
 
     // Hijack this thread to be the SDL main thread. We have to do this
     // because we want to suspend all Qt processing until the stream is over.
     SDL_Event event;
     for (;;) {
+        // Independent of the host notification socket. Keep the normal
+        // event path cheap while catching missing releases during a stream.
+        const Uint32 inputNow = SDL_GetTicks();
+        if (inputNow - lastInputCheck >= 200) {
+            lastInputCheck = inputNow;
+            m_InputHandler->reconcileGlideInput();
+        }
 #if SDL_VERSION_ATLEAST(2, 0, 18) && !defined(STEAM_LINK)
         // SDL 2.0.18 has a proper wait event implementation that uses platform
         // support to block on events rather than polling on Windows, macOS, X11,

@@ -38,6 +38,12 @@ Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLID
 
 Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. A held key, drag, inactive client or recent slide defers it. Without notifications, manual navigation stays available.
 
+## Input recovery
+
+While the stream is focused and input capture is requested, the Windows client periodically checks only keys already recorded as pressed by Moonlight. If the window reports a key up twice at least 160 ms apart, it sends the missing release and clears that entry. Held keys have no expiry. A new press cancels the previous check. The log records only the count of recovered keys. Explicitly releasing mouse capture disables automatic recapture.
+
+If switching still stalls, toggle capture with Ctrl + Alt + Shift + Z, release the keys and repeat if necessary to restore capture.
+
 ## Rendering and checks
 
 On D3D11VA a local GPU texture holds the preceding frame. After a switch request the renderer waits for an intra frame or 120 ms of incoming frames, then slides the new picture into place over 210 ms. The render thread fills otherwise idle V-sync ticks from the saved textures, even at low stream rates. When frame pacing is disabled it uses a timed wait instead. No additional host frames are requested. Sunshine does not confirm the active display to this code, so selecting the same output can animate the same image. The transition adds one GPU copy per normal frame and a second texture during a slide. Other renderers switch without animation.

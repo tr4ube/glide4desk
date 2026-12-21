@@ -1,4 +1,5 @@
 #include "../../app/streaming/glide.h"
+#include "../../app/streaming/input/releasewatch.h"
 #include <cassert>
 #include <vector>
 
@@ -14,6 +15,35 @@ int main() {
     // Two adjacent displays with an unused slot before the first output.
     assert((1000+Glide::landingX(first))*2 < 3000);
     assert((2000+Glide::landingX(next))*2 > 3000);
+
+    // Simulate a lost release before an output change. A single missed
+    // sample must not revoke a real hold, including a held Shift gesture.
+    Glide::ReleaseWatch watch;
+    constexpr uint32_t staleKey = 0x8041, shift = 0x80a0;
+    Glide::Follow deferred;
+    assert(deferred.observe('L', -1, false) == 0);
+    assert(!watch.released(staleKey, false, 200));
+    assert(!watch.released(shift, true, 200));
+    assert(deferred.observe('R', -1, true) == 0);
+    assert(!watch.released(staleKey, false, 350));
+    assert(watch.released(staleKey, false, 400));
+    assert(!watch.released(shift, true, 400));
+    watch.forget(staleKey);
+    assert(deferred.observe('R', -1, false) == 1);
+    assert(deferred.observe('R', 1, false) == 0);
+    // A retry after an unsuccessful release, a re-press, a capture reset,
+    // and the 32-bit tick rollover all preserve the grace period.
+    assert(!watch.released(staleKey, false, 600));
+    assert(watch.released(staleKey, false, 800));
+    assert(watch.released(staleKey, false, 1000));
+    assert(!watch.released(staleKey, true, 1200));
+    assert(!watch.released(staleKey, false, 1400));
+    watch.forget(staleKey);
+    assert(!watch.released(staleKey, false, 1600));
+    watch.reset();
+    assert(!watch.released(staleKey, false, 0xffffffc0u));
+    assert(watch.released(staleKey, false, 140));
+    for (int i=0; i<100; ++i) assert(!watch.released(shift, true, i*200));
 
     Glide::Follow follow;
     assert(follow.observe('L', -1, false) == 0);
