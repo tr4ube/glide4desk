@@ -38,6 +38,39 @@ int main() {
     }));
     assert((events == std::vector<int>{0xa2,-0xa2}));
 
+    // A workspace shortcut immediately following a switch must see only Alt.
+    for (int dir : {-1, 1}) {
+        for (int shiftMask = 0; shiftMask < 4; shiftMask++) {
+            bool down[256]{};
+            down[0xa0] = shiftMask & 1;
+            down[0xa1] = shiftMask & 2;
+            int stage = 0;
+            auto key = [&](int vk, bool pressed) {
+                assert(down[vk] != pressed);
+                down[vk] = pressed;
+                if (pressed && vk == (dir < 0 ? 0x70 : 0x71)) {
+                    assert(stage == 0 && down[0xa2] && down[0xa4] && (down[0xa0] || down[0xa1]));
+                    stage++;
+                }
+                if (pressed && vk == (dir < 0 ? 0x25 : 0x27)) {
+                    assert(stage == 1 && down[0xa2] && down[0x5b]);
+                    assert(!down[0xa4] && !down[0xa0] && !down[0xa1]);
+                    stage++;
+                }
+                return true;
+            };
+            assert(Glide::switchDisplay(dir, shiftMask != 0, key));
+            assert(Glide::focusDisplay(dir, shiftMask & 1, shiftMask & 2, key));
+            assert(stage == 2);
+            if (shiftMask & 1) key(0xa0, false);
+            if (shiftMask & 2) key(0xa1, false);
+            for (bool held : down) assert(!held);
+            key(0xa4, true);
+            key(0x32, true);
+            assert(down[0xa4] && !down[0x5b] && !down[0xa2] && !down[0xa0] && !down[0xa1]);
+        }
+    }
+
     for (int dir : {-1, 1}) {
         unsigned last = 0;
         for (unsigned t = 0; t <= 230; t++) {

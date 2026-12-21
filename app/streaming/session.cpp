@@ -1847,6 +1847,9 @@ void Session::start()
 #ifdef Q_OS_WIN
     Glide::pendingMouse.store(0);
     Glide::request.store(0);
+    // Ctrl+Super+Arrow means something else on other hosts. Opt in by name.
+    const auto focusHost = qgetenv("GLIDE4DESK_FOCUS_HOST");
+    Glide::focusHost = !focusHost.isEmpty() && focusHost == m_Computer->name.toUtf8();
     Glide::enabled.store(!m_Computer->isNvidiaServerSoftware && qgetenv("GLIDE4DESK") != "0");
 #endif
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);

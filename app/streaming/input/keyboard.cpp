@@ -193,20 +193,31 @@ void SdlInputHandler::glideTo(int direction)
 {
     // Only synthesize the missing keys. The actual Shift release will be sent
     // through handleKeyEvent, just as it is for an ordinary shifted key.
-    bool shiftHeld = false;
+    bool leftShift = false, rightShift = false;
     for (auto state : std::as_const(m_KeysDown)) {
         int vk = GET_KEYPRESS_CODE(state) & 0xff;
         if (vk != 0xA0 && vk != 0xA1) return;
-        shiftHeld = true;
+        if (vk == 0xA0) leftShift = true;
+        else rightShift = true;
     }
 
-    if (Glide::switchDisplay(direction, shiftHeld, [](int vk, bool down) {
+    auto sendKey = [](int vk, bool down) {
+        const bool extended = vk == 0x5b || vk == 0x25 || vk == 0x27;
         return LiSendKeyboardEvent2(short(0x8000 | vk),
-                                    down ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0, 0) == 0;
-    })) {
+                                    down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
+                                    extended ? MODIFIER_EXTENDED : 0, 0) == 0;
+    };
+    if (Glide::switchDisplay(direction, leftShift || rightShift, sendKey)) {
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
                                (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
+        // Use the same reliable keyboard queue as the switch and the user's
+        // next key. Waiting for video would let Alt+number arrive first.
+        if (Glide::focusHost && !dragging) {
+            bool sent = Glide::focusDisplay(direction, leftShift, rightShift, sendKey);
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
+                        direction < 0 ? "left" : "right", sent ? "queued" : "failed");
+        }
         Glide::pendingMouse.store(dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
         Glide::request.store(ticket);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", direction < 0 ? 1 : 2);

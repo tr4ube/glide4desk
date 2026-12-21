@@ -24,6 +24,12 @@ On Windows D3D11VA the start of a slide also sends a single absolute pointer sam
 
 The client cancels pending repositioning on focus loss, a new click or a superseding request. The host does not send an output acknowledgement. The first intra frame or a short timeout provides the timing cue.
 
+## Optional niri keyboard focus
+
+For a two-output niri host with F1 on the left and F2 on the right, set `GLIDE4DESK_FOCUS_HOST` to the exact host name shown by Moonlight before starting this client. This is off by default. Only use it if Ctrl+Super+Left and Ctrl+Super+Right focus the respective monitors in the host compositor. Do not combine it with host-side automatic focus switching.
+
+The client sends the focus shortcut directly after the Sunshine switch on the same ordered keyboard queue. It temporarily releases either Shift key held by the gesture and restores it after the shortcut. Release Shift before pressing Alt+2, since Alt+Shift+2 may move a window. Dragging skips focus follow. This uses no simulated mouse clicks.
+
 ## Rendering and checks
 
 On D3D11VA a local GPU texture holds the preceding frame. After a switch request the renderer waits for an intra frame or 120 ms of incoming frames, then slides the new picture into place over 210 ms. The render thread fills otherwise idle V-sync ticks from the saved textures, even at low stream rates. When frame pacing is disabled it uses a timed wait instead. No additional host frames are requested. Sunshine does not confirm the active display to this code, so selecting the same output can animate the same image. The transition adds one GPU copy per normal frame and a second texture during a slide. Other renderers switch without animation.

@@ -8,6 +8,7 @@
 namespace Glide {
 inline std::atomic<bool> enabled{false};
 inline std::atomic<int> request{0};
+inline bool focusHost = false; // Main input thread only.
 inline std::atomic<int> pendingMouse{0};
 constexpr int mouseEvent = 201;
 
@@ -61,6 +62,27 @@ bool switchDisplay(int direction, bool shiftHeld, Send send) {
     if (addedAlt) send(alt, false);
     if (addedCtrl) send(ctrl, false);
     if (addedShift) send(shift, false);
+    return sent;
+}
+
+// The configured niri binding is Ctrl+Super+Arrow. Temporarily lift both
+// physical Shift keys so the compositor receives the exact chord. Keep the
+// client's key tracking unchanged and restore the same sides afterwards.
+template<typename Send>
+bool focusDisplay(int direction, bool leftShift, bool rightShift, Send send) {
+    constexpr int left = 0xa0, right = 0xa1, ctrl = 0xa2, super = 0x5b;
+    const int arrow = direction < 0 ? 0x25 : 0x27;
+    const bool liftedLeft = leftShift && send(left, false);
+    const bool liftedRight = rightShift && send(right, false);
+    const bool ready = (!leftShift || liftedLeft) && (!rightShift || liftedRight);
+    const bool addedCtrl = ready && send(ctrl, true);
+    const bool addedSuper = addedCtrl && send(super, true);
+    const bool sent = addedSuper && send(arrow, true);
+    if (sent) send(arrow, false);
+    if (addedSuper) send(super, false);
+    if (addedCtrl) send(ctrl, false);
+    if (liftedRight) send(right, true);
+    if (liftedLeft) send(left, true);
     return sent;
 }
 
