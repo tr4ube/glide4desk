@@ -202,6 +202,7 @@ private:
 
     void performSpecialKeyCombo(KeyCombo combo);
     void glideTo(int direction);
+    Glide::DisplayLoop m_GlideLoop;
     Glide::Wheel m_GlideWheel;
     bool m_GlideLeft = false;
     bool m_GlideRight = false;

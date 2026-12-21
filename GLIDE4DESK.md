@@ -6,11 +6,13 @@ Use the upstream Windows build instructions with the same Qt runtime as your bui
 
 ## Controls
 
-Run glide4desk.exe for Shift + wheel. Scroll up for the first Sunshine output (Ctrl + Alt + Shift + F1) or down for the second (F2). A burst of wheel ticks triggers one request. The client sends absolute output numbers. Check the host monitor list if the physical order differs. The original shortcuts remain available.
+Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the two displays. A burst of wheel ticks triggers one request. Holding Shift + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
+
+Each stream starts with the first Sunshine output assumed active. The client alternates F2 and F1 and tracks successful enqueueing of switch commands. Pointer and focus follow the target independently of slide direction. If the server starts on another output or a switch is lost, use Ctrl + Alt + Shift + F1 or F2 to resynchronize. Check the host monitor list if physical order differs.
 
 GlidePlus.cmd also enables these bindings for its process only.
 
-| Variable set to 1 | First output | Second output |
+| Variable set to 1 | Slide left | Slide right |
 | --- | --- | --- |
 | GLIDE4DESK_ARROWS | Shift + Left | Shift + Right |
 | GLIDE4DESK_BUTTONS | Mouse X1 | Mouse X2 |

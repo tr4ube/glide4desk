@@ -207,20 +207,21 @@ void SdlInputHandler::glideTo(int direction)
                                     down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                                     extended ? MODIFIER_EXTENDED : 0, 0) == 0;
     };
-    if (Glide::switchDisplay(direction, leftShift || rightShift, sendKey)) {
+    if (m_GlideLoop.advance(leftShift || rightShift, SDL_GetTicks(), sendKey)) {
+        const int output = m_GlideLoop.current;
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
                                (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
         // Use the same reliable keyboard queue as the switch and the user's
         // next key. Waiting for video would let Alt+number arrive first.
         if (Glide::focusHost && !dragging) {
-            bool sent = Glide::focusDisplay(direction, leftShift, rightShift, sendKey);
+            bool sent = Glide::focusDisplay(output, leftShift, rightShift, sendKey);
             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
-                        direction < 0 ? "left" : "right", sent ? "queued" : "failed");
+                        output < 0 ? "left" : "right", sent ? "queued" : "failed");
         }
         Glide::pendingMouse.store(dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
         Glide::request.store(ticket);
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", direction < 0 ? 1 : 2);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", output < 0 ? 1 : 2);
     }
 }
 
@@ -230,12 +231,6 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     char modifiers;
     char flags;
     bool shouldNotConvertToScanCodeOnServer = false;
-
-    if (event->repeat) {
-        // Ignore repeat key down events
-        SDL_assert(event->state == SDL_PRESSED);
-        return;
-    }
 
     auto sc = event->keysym.scancode;
     if (sc == SDL_SCANCODE_LEFT || sc == SDL_SCANCODE_RIGHT) {
@@ -248,11 +243,16 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
                 (event->keysym.mod & KMOD_SHIFT) &&
                 !(event->keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) &&
                 qgetenv("GLIDE4DESK_ARROWS") == "1") {
+            // Only repeat a gesture that started here. Keep normal text
+            // selection and previously forwarded arrow keys paired.
+            if (event->repeat && (!consumed || !m_GlideLoop.canRepeat(SDL_GetTicks()))) return;
             consumed = true;
             glideTo(sc == SDL_SCANCODE_LEFT ? -1 : 1);
             return;
         }
     }
+
+    if (event->repeat) return;
 
     // Check for our special key combos
     if ((event->state == SDL_PRESSED) &&
@@ -574,11 +574,16 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         m_KeysDown.remove(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
     }
 
-    LiSendKeyboardEvent2(keyCode,
-                         event->state == SDL_PRESSED ?
-                             KEY_ACTION_DOWN : KEY_ACTION_UP,
-                         modifiers,
-                         flags);
+    int result = LiSendKeyboardEvent2(keyCode,
+                                      event->state == SDL_PRESSED ? KEY_ACTION_DOWN : KEY_ACTION_UP,
+                                      modifiers, flags);
+    // Preserve the native shortcuts as explicit resynchronization points.
+    if (result == 0 && Glide::enabled.load() && event->state == SDL_PRESSED &&
+            (sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2) &&
+            (modifiers & MODIFIER_CTRL) && (modifiers & MODIFIER_ALT) && (modifiers & MODIFIER_SHIFT)) {
+        m_GlideLoop.current = sc == SDL_SCANCODE_F1 ? -1 : 1;
+        Glide::pendingMouse.store(0);
+    }
 }
 
 void SdlInputHandler::raiseAllKeys()

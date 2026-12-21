@@ -38,6 +38,32 @@ int main() {
     }));
     assert((events == std::vector<int>{0xa2,-0xa2}));
 
+    // Repeated gestures wrap in both directions. F-key, pointer and
+    // focus all follow the destination, but the slide follows the gesture.
+    for (int direction : {-1, 1}) {
+        Glide::DisplayLoop loop;
+        assert(loop.current == -1);
+        for (unsigned i=0; i<8; ++i) {
+            const int target = i%2 ? -1 : 1;
+            events.clear();
+            assert(loop.advance(true, 1000+i*500, send));
+            assert(loop.current == target);
+            assert(events.at(2) == (target < 0 ? 0x70 : 0x71));
+            assert(Glide::landingX(loop.current) == (target < 0 ? 250 : 500));
+            assert((Glide::issue(direction) > 0) == (direction > 0));
+            events.clear();
+            assert(Glide::focusDisplay(loop.current,true,false,send));
+            assert(events.at(3) == (target < 0 ? 0x25 : 0x27));
+            assert(!loop.canRepeat(1419+i*500));
+            assert(loop.canRepeat(1420+i*500));
+        }
+        assert(!loop.advance(true, 6000, [](int,bool){ return false; }));
+        assert(loop.current == -1);
+        loop.current = 1; // Native F2 shortcut
+        assert(loop.advance(false, 7000, send));
+        assert(loop.current == -1);
+    }
+
     // A workspace shortcut immediately following a switch must see only Alt.
     for (int dir : {-1, 1}) {
         for (int shiftMask = 0; shiftMask < 4; shiftMask++) {

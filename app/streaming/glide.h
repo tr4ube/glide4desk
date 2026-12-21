@@ -20,10 +20,10 @@ inline int issue(int direction) {
     return direction * sequence;
 }
 
-inline int landingX(int ticket) {
+inline int landingX(int output) {
     // Stay inside the left display even on desktops with a vacant leading
     // output slot. Sunshine and the compositor can use different origins.
-    return ticket < 0 ? 250 : 500;
+    return output < 0 ? 250 : 500;
 }
 
 struct Wheel {
@@ -64,6 +64,26 @@ bool switchDisplay(int direction, bool shiftHeld, Send send) {
     if (addedShift) send(shift, false);
     return sent;
 }
+
+// Sunshine selects absolute outputs. In a two-output ring the opposite
+// monitor is the destination for either gesture. Only the animation uses
+// gesture direction. Each new stream starts on the configured first output.
+struct DisplayLoop {
+    int current = -1;
+    uint32_t lastStep = 0;
+
+    bool canRepeat(uint32_t now) const {
+        return now - lastStep >= 420;
+    }
+
+    template<typename Send>
+    bool advance(bool shiftHeld, uint32_t now, Send send) {
+        if (!switchDisplay(-current, shiftHeld, send)) return false;
+        current = -current;
+        lastStep = now;
+        return true;
+    }
+};
 
 // The configured niri binding is Ctrl+Super+Arrow. Temporarily lift both
 // physical Shift keys so the compositor receives the exact chord. Keep the
