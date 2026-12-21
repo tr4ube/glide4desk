@@ -3,6 +3,18 @@
 #include <vector>
 
 int main() {
+    const int first = Glide::issue(-1);
+    const int next = Glide::issue(1);
+    const int latest = Glide::issue(-1);
+    assert(first < 0 && next > 0 && latest < 0 && first != latest);
+    Glide::pendingMouse.store(latest);
+    int stale = first;
+    assert(!Glide::pendingMouse.compare_exchange_strong(stale, 0));
+    assert(Glide::pendingMouse.load() == latest);
+    // Two adjacent displays with an unused slot before the first output.
+    assert((1000+Glide::landingX(first))*2 < 3000);
+    assert((2000+Glide::landingX(next))*2 > 3000);
+
     Glide::Wheel wheel;
     assert(wheel.feed(-0.35f, 10) == 0);
     assert(wheel.feed(-0.45f, 20) == -1);

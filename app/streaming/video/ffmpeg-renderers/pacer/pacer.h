@@ -70,6 +70,7 @@ private:
     AVFrame* m_DeferredFreeFrame;
     bool m_Stopping;
     bool m_VsyncPending;
+    bool m_RedrawPending = false;
 
     IVsyncSource* m_VsyncSource;
     IFFmpegRenderer* m_VsyncRenderer;

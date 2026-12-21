@@ -181,6 +181,11 @@ public:
     // NOT synchronized with notifyOverlayUpdated()
     virtual void renderFrame(AVFrame* frame) = 0;
 
+    // Only a local transition needs presentation between video frames.
+    // The query must be thread-safe. Redrawing runs under the render lock.
+    virtual bool needsRedraw() const { return false; }
+    virtual void redraw() {}
+
     enum class InitFailureReason
     {
         Unknown,

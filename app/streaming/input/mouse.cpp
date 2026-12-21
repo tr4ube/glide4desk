@@ -73,6 +73,9 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
         return;
     }
 
+    // Never reposition after the user has started a click or drag.
+    if (event->state == SDL_PRESSED) Glide::pendingMouse.store(0);
+
     switch (event->button)
     {
         case SDL_BUTTON_LEFT:
@@ -111,6 +114,29 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
 
     if (event->state == SDL_RELEASED && SDL_GetMouseState(nullptr, nullptr) == 0) {
         releasePendingMouseCapture();
+    }
+}
+
+void SdlInputHandler::followGlide(int ticket)
+{
+    if (!ticket || !Glide::pendingMouse.compare_exchange_strong(ticket, 0)) return;
+    if (!isCaptureActive() || !(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_INPUT_FOCUS) ||
+            (SDL_GetMouseState(nullptr, nullptr) & (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK))) return;
+
+    if (m_AbsoluteMouseMode) {
+        // Replay the current client position using the normal letterbox mapping.
+        int x, y;
+        SDL_GetMouseState(&x, &y);
+        if (!isMouseInVideoRegion(x, y)) return;
+        SDL_Rect src{0, 0, m_StreamWidth, m_StreamHeight}, dst{};
+        SDL_GetWindowSize(m_Window, &dst.w, &dst.h);
+        StreamUtils::scaleSourceToDestinationSurface(&src, &dst);
+        LiSendMousePositionEvent(short(x - dst.x), short(y - dst.y), short(dst.w), short(dst.h));
+    }
+    else {
+        // The protocol subtracts one from the reference dimensions. Only this
+        // one sample is absolute. Subsequent motion stays relative as usual.
+        LiSendMousePositionEvent(short(Glide::landingX(ticket)), 500, 1001, 1001);
     }
 }
 

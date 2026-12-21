@@ -102,6 +102,7 @@ public:
     void handleMouseButtonEvent(SDL_MouseButtonEvent* event);
 
     void handleMouseMotionEvent(SDL_MouseMotionEvent* event);
+    void followGlide(int ticket);
 
     void handleMouseWheelEvent(SDL_MouseWheelEvent* event);
 

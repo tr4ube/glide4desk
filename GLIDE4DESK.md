@@ -18,9 +18,15 @@ GlidePlus.cmd also enables these bindings for its process only.
 
 These bindings consume the corresponding application inputs, including text selection and browser history navigation. Touchpads must deliver horizontal scroll events to SDL. Swipe direction depends on device settings. Set GLIDE4DESK=0 to disable all changes. Use shortcuts with no other keys held except Shift.
 
+## Pointer follow
+
+On Windows D3D11VA the start of a slide also sends a single absolute pointer sample through Moonlight. Relative control resumes immediately. The first output uses 25% width and the second 50%, both at mid-height. This keeps the first target away from the boundary on layouts with an unused leading output slot. Actual placement depends on the host input mapping. Absolute mode instead replays the current mouse position with letterbox compensation. Set GLIDE4DESK_FOLLOW=0 before launch to disable this behavior.
+
+The client cancels pending repositioning on focus loss, a new click or a superseding request. The host does not send an output acknowledgement. The first intra frame or a short timeout provides the timing cue.
+
 ## Rendering and checks
 
-On D3D11VA a local GPU texture holds the preceding frame. After a switch request the renderer waits for an intra frame or 180 ms of incoming frames, then slides the new picture into place over 210 ms. This depends on frame delivery. Sunshine does not confirm the active display to this code, so selecting the same output can animate the same image. The transition adds one GPU copy per normal frame and a second texture during a slide. Other renderers switch without animation.
+On D3D11VA a local GPU texture holds the preceding frame. After a switch request the renderer waits for an intra frame or 120 ms of incoming frames, then slides the new picture into place over 210 ms. The render thread fills otherwise idle V-sync ticks from the saved textures, even at low stream rates. When frame pacing is disabled it uses a timed wait instead. No additional host frames are requested. Sunshine does not confirm the active display to this code, so selecting the same output can animate the same image. The transition adds one GPU copy per normal frame and a second texture during a slide. Other renderers switch without animation.
 
 Run these commands in an x64 Visual Studio developer prompt at the repository root.
 
@@ -29,4 +35,4 @@ cl /std:c++17 /EHsc tests\glide\input.cpp && input.exe
 cl /std:c++17 /EHsc tests\glide\warp.cpp d3d11.lib && warp.exe
 ```
 
-The input test checks key ordering, modifier ownership, burst filtering and strip bounds. The WARP test checks rendered pixel positions in both directions with synthetic textures. To test a live host, switch both ways and check the selected monitor lines in the Sunshine log. Confirm ordinary typing and unmodified vertical scrolling after releasing Shift.
+The input test checks key ordering, modifier ownership, burst filtering and strip bounds. The WARP test checks rendered pixel positions in both directions, reversal and thirteen 60 Hz updates without fresh input frames. To test a live host, switch both ways and check the selected monitor lines in the Sunshine log. Confirm ordinary typing and unmodified vertical scrolling after releasing Shift.

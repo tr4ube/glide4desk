@@ -186,8 +186,14 @@ int Pacer::renderThread(void* context)
             QMutexLocker locker(&me->m_FrameQueueLock);
 
             // Wait for a frame to be ready to render
-            while (!me->m_Stopping && me->m_RenderQueue.isEmpty()) {
-                me->m_RenderQueueNotEmpty.wait(&me->m_FrameQueueLock);
+            while (!me->m_Stopping && me->m_RenderQueue.isEmpty() && !me->m_RedrawPending) {
+                if (!me->m_VsyncSource && me->m_VsyncRenderer->needsRedraw()) {
+                    const int interval = qMax(1, 1000 / qMax(60, me->m_DisplayFps));
+                    if (!me->m_RenderQueueNotEmpty.wait(&me->m_FrameQueueLock, interval)) break;
+                }
+                else {
+                    me->m_RenderQueueNotEmpty.wait(&me->m_FrameQueueLock);
+                }
             }
 
             if (me->m_Stopping) {
@@ -195,6 +201,14 @@ int Pacer::renderThread(void* context)
                 break;
             }
 
+            me->m_RedrawPending = false;
+            if (me->m_RenderQueue.isEmpty()) {
+                locker.unlock();
+                me->m_VsyncRenderer->acquireRenderLock();
+                me->m_VsyncRenderer->redraw();
+                me->m_VsyncRenderer->releaseRenderLock();
+                continue;
+            }
             frame = me->m_RenderQueue.dequeue();
         }
 
@@ -277,6 +291,14 @@ void Pacer::handleVsync(int timeUntilNextVsyncMillis)
     }
 
     if (m_PacingQueue.isEmpty()) {
+        // On an otherwise empty display tick animate from the last pair of
+        // GPU textures. New video always wins over a pending redraw.
+        if (m_VsyncRenderer->needsRedraw()) {
+            m_RedrawPending = true;
+            m_RenderQueueNotEmpty.wakeOne();
+            m_FrameQueueLock.unlock();
+            return;
+        }
         // Wait for a frame to arrive or our V-sync timeout to expire
         unsigned long waitTimeMs = timeUntilNextVsyncMillis > 0
             ? SDL_max(timeUntilNextVsyncMillis - TIMER_SLACK_MS, 1)

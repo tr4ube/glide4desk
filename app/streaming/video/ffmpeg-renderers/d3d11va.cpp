@@ -800,6 +800,15 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
             m_Glide.compose(m_RenderDevice.Get(), m_RenderDeviceContext.Get(), target.Get(),
                             Glide::request.exchange(0), SDL_GetTicks(),
                             frame->pict_type == AV_PICTURE_TYPE_I);
+            if (int ticket = m_Glide.takeStarted()) {
+                if (ticket == Glide::pendingMouse.load()) {
+                    SDL_Event event{};
+                    event.type = SDL_USEREVENT;
+                    event.user.code = Glide::mouseEvent;
+                    event.user.data1 = reinterpret_cast<void*>(static_cast<intptr_t>(ticket));
+                    SDL_PushEvent(&event);
+                }
+            }
             m_RenderDeviceContext->OMSetRenderTargets(1, m_RenderTargetView.GetAddressOf(), nullptr);
         }
     }
@@ -868,6 +877,31 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
         event.type = SDL_RENDER_DEVICE_RESET;
         SDL_PushEvent(&event);
         return;
+    }
+}
+
+void D3D11VARenderer::redraw()
+{
+    if (!needsRedraw()) return;
+    ComPtr<ID3D11Texture2D> target;
+    if (FAILED(m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&target)))) {
+        m_Glide.reset();
+        return;
+    }
+    if (m_DecodeDevice == m_RenderDevice) lockContext(this);
+    m_RenderDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+    m_Glide.paint(m_RenderDeviceContext.Get(), target.Get(), SDL_GetTicks());
+    m_RenderDeviceContext->OMSetRenderTargets(1, m_RenderTargetView.GetAddressOf(), nullptr);
+    for (int i = 0; i < Overlay::OverlayMax; i++) {
+        renderOverlay((Overlay::OverlayType)i);
+    }
+    HRESULT hr = m_SwapChain->Present(0, m_AllowTearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    if (m_DecodeDevice == m_RenderDevice) unlockContext(this);
+    if (FAILED(hr)) {
+        m_Glide.reset();
+        SDL_Event event{};
+        event.type = SDL_RENDER_DEVICE_RESET;
+        SDL_PushEvent(&event);
     }
 }
 

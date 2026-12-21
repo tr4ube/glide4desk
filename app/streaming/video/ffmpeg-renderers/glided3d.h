@@ -13,8 +13,13 @@ public:
         m_Old.Reset();
         m_Live.Reset();
         m_Direction = 0;
+        m_Started = 0;
+        m_Animating = false;
         m_Disabled = false;
     }
+
+    bool animating() const { return m_Animating.load(); }
+    int takeStarted() { int ticket = m_Started; m_Started = 0; return ticket; }
 
     void compose(ID3D11Device* device, ID3D11DeviceContext* context,
                  ID3D11Texture2D* target, int direction, uint32_t now, bool keyframe)
@@ -29,10 +34,21 @@ public:
                 return;
             }
             context->CopyResource(m_Old.Get(), target);
+            m_Started = direction;
             return;
         }
 
         if (direction) {
+            if (animating()) {
+                // Reverse from the last visible composite, not the stale endpoint.
+                // Leave the incoming frame intact in case it is already an IDR.
+                Microsoft::WRL::ComPtr<ID3D11Texture2D> snapshot;
+                if (SUCCEEDED(device->CreateTexture2D(&m_Desc, nullptr, &snapshot))) {
+                    paint(context, snapshot.Get(), now);
+                    m_Old.Swap(snapshot);
+                }
+                m_Animating = false;
+            }
             m_Direction = direction;
             m_Start = now;
             m_Waiting = true;
@@ -40,16 +56,18 @@ public:
         // A monitor switch usually restarts the encoder. Hold the previous
         // image until an intra frame arrives, with a bounded fallback.
         if (m_Direction && m_Waiting) {
-            if (!keyframe && now - m_Start < 180) {
+            if (!keyframe && now - m_Start < 120) {
                 context->CopyResource(target, m_Old.Get());
                 return;
             }
             m_Start = now;
             m_Waiting = false;
+            m_Started = m_Direction;
         }
 
         if (!m_Direction || now - m_Start >= 210) {
             m_Direction = 0;
+            m_Animating = false;
             context->CopyResource(m_Old.Get(), target);
             return;
         }
@@ -60,6 +78,21 @@ public:
             return;
         }
         context->CopyResource(m_Live.Get(), target);
+        m_Animating = true;
+        paint(context, target, now);
+    }
+
+    // Advance the slide independently of decoding. Never reuse a decoder
+    // surface or increment the video frame statistics for these presents.
+    void paint(ID3D11DeviceContext* context, ID3D11Texture2D* target, uint32_t now) {
+        if (!animating()) return;
+        if (now - m_Start >= 210) {
+            context->CopyResource(target, m_Live.Get());
+            context->CopyResource(m_Old.Get(), m_Live.Get());
+            m_Direction = 0;
+            m_Animating = false;
+            return;
+        }
         const auto s = Glide::strips(m_Desc.Width, m_Direction, now - m_Start);
         auto copy = [&](ID3D11Texture2D* src, UINT x, UINT dest, UINT width) {
             if (width) {
@@ -75,6 +108,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_Old, m_Live;
     D3D11_TEXTURE2D_DESC m_Desc{};
     uint32_t m_Start = 0;
+    std::atomic<bool> m_Animating{false};
+    int m_Started = 0;
     int m_Direction = 0;
     bool m_Waiting = false;
     bool m_Disabled = false;

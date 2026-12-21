@@ -204,7 +204,11 @@ void SdlInputHandler::glideTo(int direction)
         return LiSendKeyboardEvent2(short(0x8000 | vk),
                                     down ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0, 0) == 0;
     })) {
-        Glide::request.store(direction);
+        int ticket = Glide::issue(direction);
+        const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
+                               (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
+        Glide::pendingMouse.store(dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
+        Glide::request.store(ticket);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", direction < 0 ? 1 : 2);
     }
 }
@@ -568,6 +572,7 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
 
 void SdlInputHandler::raiseAllKeys()
 {
+    Glide::pendingMouse.store(0);
     m_GlideLeft = m_GlideRight = false;
     m_GlideWheel = {};
     if (m_KeysDown.isEmpty()) {

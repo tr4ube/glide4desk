@@ -8,6 +8,22 @@
 namespace Glide {
 inline std::atomic<bool> enabled{false};
 inline std::atomic<int> request{0};
+inline std::atomic<int> pendingMouse{0};
+constexpr int mouseEvent = 201;
+
+// A signed ticket distinguishes a quick left/right/left gesture from an
+// earlier request for the same output. Only the input thread issues tickets.
+inline int issue(int direction) {
+    static int sequence = 0;
+    sequence = sequence == 0x7fffffff ? 1 : sequence + 1;
+    return direction * sequence;
+}
+
+inline int landingX(int ticket) {
+    // Stay inside the left display even on desktops with a vacant leading
+    // output slot. Sunshine and the compositor can use different origins.
+    return ticket < 0 ? 250 : 500;
+}
 
 struct Wheel {
     uint32_t last = 0;

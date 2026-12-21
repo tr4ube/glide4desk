@@ -1845,6 +1845,7 @@ void Session::start()
     // Initialize the gamepad code with our preferences
     // NB: m_InputHandler must be initialize before starting the connection.
 #ifdef Q_OS_WIN
+    Glide::pendingMouse.store(0);
     Glide::request.store(0);
     Glide::enabled.store(!m_Computer->isNvidiaServerSoftware && qgetenv("GLIDE4DESK") != "0");
 #endif
@@ -2134,6 +2135,9 @@ void Session::exec()
 
         case SDL_USEREVENT:
             switch (event.user.code) {
+            case Glide::mouseEvent:
+                m_InputHandler->followGlide(static_cast<int>(reinterpret_cast<intptr_t>(event.user.data1)));
+                break;
             case SDL_CODE_FRAME_READY:
                 if (m_VideoDecoder != nullptr) {
                     m_VideoDecoder->renderFrameOnMainThread();
@@ -2185,6 +2189,7 @@ void Session::exec()
                 if (m_Preferences->muteOnFocusLoss) {
                     m_AudioMuted = true;
                 }
+                Glide::pendingMouse.store(0);
                 m_InputHandler->notifyFocusLost();
                 break;
             case SDL_WINDOWEVENT_FOCUS_GAINED:
