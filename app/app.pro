@@ -229,6 +229,8 @@ HEADERS += \
     settings/streamingpreferences.h \
     streaming/glide.h \
     streaming/glidefocus.h \
+    streaming/glidepaint.h \
+    streaming/glidebars.h \
     streaming/input/input.h \
     streaming/input/releasewatch.h \
     streaming/session.h \
@@ -406,6 +408,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/dxva2.h \
         streaming/video/ffmpeg-renderers/d3d11va.h \
         streaming/video/ffmpeg-renderers/glided3d.h \
+        streaming/video/ffmpeg-renderers/glidebarsd3d.h \
         streaming/video/ffmpeg-renderers/pacer/dxvsyncsource.h
 }
 macx {

@@ -73,7 +73,7 @@ The updated companion prefixes focus bytes with + when its host-side map is avai
 
 ## Letterbox bars (v12)
 
-With an SDR RGBA8 D3D11 swap chain, a width of at least 760 pixels and at least 28 pixels of vertical margin on each side, the Windows client draws two read-only strips outside the scaled video. There is no rescaling to make space. The top strip shows dimming request status, monitor order, current workspace, rendered FPS, RTT, variance and network status. The bottom strip shows workspace indices, application initials and counts on other displays, and the map shortcut. An amber dot indicates urgency.
+With an SDR RGBA8 D3D11 swap chain, a width of at least 760 pixels and at least 28 pixels of vertical margin on each side, the Windows client draws two read-only strips outside the scaled video. There is no rescaling to make space. The top strip shows dimming request status, monitor order, current workspace, rendered FPS, RTT, variance and network status. Since v13 the bottom strip shows only three shortcut hints for monitor switching, workspace switching and the map. An amber dot indicates urgency.
 
 A companion that supports the bars advertises * before its mode and focus codes. The client replies with ! once per connection. Only then may the companion prefix updates with @ followed by a JSON object and a newline. The object carries dimming status, display numbers, workspace indices, urgency and abbreviated application labels with window counts. No window titles or screenshots are requested. Remote Mode starts automatically with the companion connection and can be toggled via the host panel independently of monitor dimming. Older companions still provide focus and map controls.
 

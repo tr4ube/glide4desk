@@ -65,39 +65,23 @@ inline QImage paintBars(int width, int h, const QByteArray& bytes, int output,
         if (screens[i].toObject().value("urgent").toBool()) dot(x+78,top-14,amber);
     }
     const int ws=current.value("ws").toInt();
-    text(start+screens.size()*92+14,top,99,QString("WS  %1").arg(ws),white,18);
+    text(start+screens.size()*92+14,top,155,QString("ワークスペース %1").arg(ws),white,16);
     text(w-384,top,95,fps ? QString("%1 FPS").arg(fps) : "– FPS",white);
     text(w-285,top,105,rtt ? QString("%1 ms").arg(rtt) : "– ms",white);
     text(w-188,top,110,rtt ? QString("± %1 ms").arg(jitter) : "–",muted,14);
     for (int i=0;i<4;++i)
         rect(w-65+i*10,top+8-i*2.5,6,7+i*5,(poor && i>0) || !rtt ? pill : poor ? amber : mint);
-    text(24,bottom,105,"WORKSPACE",muted,14);
-    const auto spaces=current.value("spaces").toArray();
-    int first=0;
-    for (int i=0;i<spaces.size();++i)
-        if (spaces[i].toInt()==ws) first=qMax(0,qMin(i-3,int(spaces.size())-7));
-    for (int i=first;i<spaces.size() && i<first+7;++i) {
-        const int index=spaces[i].toInt();
-        const double x=142+43*(i-first);
-        rect(x,bottom,37,33,index==ws ? mint : pill);
-        text(x,bottom,37,QString::number(index),index==ws ? ink : white,15,true);
-    }
-    const double length=(w-775)/(screens.size()-1);
-    int n=0;
-    for (int i=0;i<screens.size();++i) {
-        if (i==active) continue;
-        const auto other=screens[i].toObject();
-        const double x=464+length*n++;
-        rect(x,bottom,36,29,pill);
-        text(x,bottom,36,QString("0%1").arg(i+1),rose,14,true);
-        const auto app = other.value("apps").toString();
-        rect(x+48,bottom,28,28,i==0 ? QColor("#41344b") : QColor("#233e43"));
-        text(x+48,bottom,28,app=="空き" ? "–" : app.left(1).toUpper(),i==0 ? rose : mint,14,true);
-        text(x+86,bottom,length-98,app,white,15);
-    }
-    rect(w-286,bottom,132,32,pill);
-    text(w-286,bottom,132,"Ctrl + Alt + M",rose,15,true);
-    text(w-138,bottom,122,"画面マップ",muted,15);
+    // Keep the lower margin as a short, stable guide. App details
+    // and workspace numbers already live in the map and the upper bar.
+    auto hint = [&](double mid, QString keys, QString label, double length) {
+        const double x=mid-(length+154)/2;
+        rect(x,bottom,length,32,pill);
+        text(x,bottom,length,keys,rose,15,true);
+        text(x+length+16,bottom,150,label,white,16);
+    };
+    hint(w*.20,"Ctrl + Alt + ← / →","モニター移動",176);
+    hint(w*.50,"Alt + 数字","ワークスペース移動",110);
+    hint(w*.80,"Ctrl + Alt + M","画面マップ",138);
     p.end();
     return image;
 }
