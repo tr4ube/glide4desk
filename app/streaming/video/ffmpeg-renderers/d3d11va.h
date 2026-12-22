@@ -14,6 +14,7 @@ extern "C" {
 
 #include <vector>
 #include "glided3d.h"
+#include "glidebarsd3d.h"
 
 class D3D11VARenderer : public IFFmpegRenderer
 {
@@ -63,6 +64,8 @@ private:
                                Microsoft::WRL::ComPtr<ID3D11Fence>& dev2Fence);
 
     GlideD3D m_Glide;
+    GlideBarsD3D m_Bars;
+    int m_BarMargin = 0;
     int m_DecoderSelectionPass;
     int m_DevicesWithFL11Support;
     int m_DevicesWithCodecSupport;

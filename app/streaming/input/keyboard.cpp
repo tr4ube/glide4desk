@@ -1,4 +1,5 @@
 #include "streaming/session.h"
+#include "streaming/glidebars.h"
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -311,6 +312,7 @@ bool SdlInputHandler::glideTo(int request, Glide::Cause cause)
                                     extended ? MODIFIER_EXTENDED : 0, 0) == 0;
     };
     if (m_GlideLoop.select(output, keys.shifted(), SDL_GetTicks(), sendKey, chordHeld)) {
+        Glide::visibleOutput.store(output);
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
                                (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
@@ -712,6 +714,7 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
             (sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2 || sc == SDL_SCANCODE_F3) &&
             (modifiers & MODIFIER_CTRL) && (modifiers & MODIFIER_ALT) && (modifiers & MODIFIER_SHIFT)) {
         m_GlideLoop.current = 1 + sc - SDL_SCANCODE_F1;
+        Glide::visibleOutput.store(m_GlideLoop.current);
         if (m_GlideLoop.current == 3) m_GlideLoop.three = true;
         m_Follow.pending = 0;
         Glide::pendingMouse.store(0);

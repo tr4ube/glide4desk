@@ -1,6 +1,6 @@
 #pragma once
 
-#include "glide.h"
+#include "glidebars.h"
 #include "SDL_compat.h"
 #include <QHostAddress>
 #include <QTcpSocket>
@@ -28,7 +28,8 @@ protected:
             QTcpSocket socket;
             socket.connectToHost(m_Address, 18767);
             if (socket.waitForConnected(500)) {
-                socket.setReadBufferSize(128);
+                socket.setReadBufferSize(16384);
+                Glide::BarReader reader;
                 Uint32 received = SDL_GetTicks();
                 while (!isInterruptionRequested() && socket.state() == QAbstractSocket::ConnectedState) {
                     if (const char cmd = Glide::mapCommand.exchange(0)) {
@@ -44,11 +45,12 @@ protected:
                     const auto data = socket.readAll();
                     if (data.isEmpty()) break;
                     received = SDL_GetTicks();
-                    char code = 0;
-                    for (const char byte : data) {
-                        if (byte == '+' || byte == '-') Glide::remoteMode.store(byte == '+');
-                        else if (Glide::outputFor(byte)) code = byte;
-                    }
+                    const char code = reader.feed(data, [&socket]() {
+                        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: negotiating client bars");
+                        socket.write("!", 1);
+                        socket.flush();
+                    });
+                    if (reader.failed) break;
                     if (!Glide::outputFor(code)) continue;
                     SDL_Event event{};
                     event.type = SDL_USEREVENT;
@@ -58,6 +60,7 @@ protected:
                 }
             }
             Glide::remoteMode.store(false);
+            Glide::setInfo({});
             Glide::mapCommand.store(0);
             for (int i=0; i<10 && !isInterruptionRequested(); ++i) msleep(100);
         }

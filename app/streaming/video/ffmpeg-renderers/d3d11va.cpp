@@ -800,6 +800,8 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
             m_Glide.compose(m_RenderDevice.Get(), m_RenderDeviceContext.Get(), target.Get(),
                             Glide::request.exchange(0), SDL_GetTicks(),
                             frame->pict_type == AV_PICTURE_TYPE_I);
+            m_Bars.draw(m_RenderDevice.Get(), m_RenderDeviceContext.Get(), target.Get(),
+                        m_BarMargin, SDL_GetTicks(), true);
             if (int ticket = m_Glide.takeStarted()) {
                 if (ticket == Glide::pendingMouse.load()) {
                     SDL_Event event{};
@@ -891,6 +893,8 @@ void D3D11VARenderer::redraw()
     if (m_DecodeDevice == m_RenderDevice) lockContext(this);
     m_RenderDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
     m_Glide.paint(m_RenderDeviceContext.Get(), target.Get(), SDL_GetTicks());
+    m_Bars.draw(m_RenderDevice.Get(), m_RenderDeviceContext.Get(), target.Get(),
+                m_BarMargin, SDL_GetTicks(), false);
     m_RenderDeviceContext->OMSetRenderTargets(1, m_RenderTargetView.GetAddressOf(), nullptr);
     for (int i = 0; i < Overlay::OverlayMax; i++) {
         renderOverlay((Overlay::OverlayType)i);
@@ -958,6 +962,9 @@ void D3D11VARenderer::bindVideoVertexBuffer(bool frameChanged, AVFrame* frame)
         dst.w = m_DisplayWidth;
         dst.h = m_DisplayHeight;
         StreamUtils::scaleSourceToDestinationSurface(&src, &dst);
+        m_BarMargin = dst.y;
+        if (Glide::enabled.load() && m_BarMargin>0)
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: letterbox margin %d px", m_BarMargin);
 
         // Convert screen space to normalized device coordinates
         SDL_FRect renderRect;

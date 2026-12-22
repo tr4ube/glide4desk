@@ -186,6 +186,7 @@ void Session::clRumble(unsigned short controllerNumber, unsigned short lowFreqMo
 
 void Session::clConnectionStatusUpdate(int connectionStatus)
 {
+    Glide::poorConnection.store(connectionStatus == CONN_STATUS_POOR);
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                 "Connection status update: %d",
                 connectionStatus);
@@ -1848,6 +1849,8 @@ void Session::start()
 #ifdef Q_OS_WIN
     Glide::pendingMouse.store(0);
     Glide::request.store(0);
+    Glide::visibleOutput.store(1);
+    Glide::poorConnection.store(false);
     // Ctrl+Super+Arrow means something else on other hosts. Opt in by name.
     const auto focusHost = qgetenv("GLIDE4DESK_FOCUS_HOST");
     Glide::focusHost = !focusHost.isEmpty() && focusHost == m_Computer->name.toUtf8();
@@ -1885,6 +1888,8 @@ void Session::dispatchDeferredCleanup()
     // interfere with SdlGamepadKeyNavigation.
     Glide::enabled.store(false);
     Glide::request.store(0);
+    Glide::visibleOutput.store(1);
+    Glide::poorConnection.store(false);
     delete m_InputHandler;
     m_InputHandler = nullptr;
 

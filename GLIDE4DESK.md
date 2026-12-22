@@ -70,3 +70,11 @@ During capture, the grave key with or without Shift sends one down/up pair per l
 ## Remote Mode map
 
 The updated companion prefixes focus bytes with + when its host-side map is available and - otherwise. While input is captured and the companion advertises the map, Ctrl + Alt + M toggles it on the current Sunshine display. Holding M for 400 ms or longer dismisses the map on release. The client sends only ASCII 1, 2 or 3 to toggle a map or 0 to close. Map clicks travel through the regular Moonlight input path. The host controls its own dimming policy independently. Pointer edge distance is unchanged.
+
+## Letterbox bars (v12)
+
+With an SDR RGBA8 D3D11 swap chain, a width of at least 760 pixels and at least 28 pixels of vertical margin on each side, the Windows client draws two read-only strips outside the scaled video. There is no rescaling to make space. The top strip shows dimming request status, monitor order, current workspace, rendered FPS, RTT, variance and network status. The bottom strip shows workspace indices, application initials and counts on other displays, and the map shortcut. An amber dot indicates urgency.
+
+A companion that supports the bars advertises * before its mode and focus codes. The client replies with ! once per connection. Only then may the companion prefix updates with @ followed by a JSON object and a newline. The object carries dimming status, display numbers, workspace indices, urgency and abbreviated application labels with window counts. No window titles or screenshots are requested. Remote Mode starts automatically with the companion connection and can be toggled via the host panel independently of monitor dimming. Older companions still provide focus and map controls.
+
+The tests in tests/glide/bars.cpp and tests/glide/barwarp.cpp use synthetic metadata. The latter checks every pixel of a 1920×1200 WARP target to verify the video rectangle stays untouched.
