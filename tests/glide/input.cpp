@@ -4,6 +4,40 @@
 #include <vector>
 
 int main() {
+    // A lost physical up must leave Sunshine with no held text key.
+    Glide::GraveTap grave;
+    bool remote = false;
+    unsigned strokes = 0;
+    auto stroke = [&](bool down) {
+        assert(remote != down);
+        remote = down;
+        if (down) ++strokes;
+        return true;
+    };
+    for (unsigned i = 1; i <= 1000; ++i) {
+        assert(grave.handle(true, false, false, stroke));
+        if (i % 3) assert(grave.handle(false, false, false, stroke));
+        assert(!remote && strokes == i);
+    }
+    assert(grave.handle(true, false, false, stroke));
+    for (int i=0; i<80; ++i) assert(grave.handle(true, true, false, stroke));
+    assert(grave.handle(true, true, true, stroke));
+    assert(grave.handle(false, false, true, stroke));
+    assert(strokes == 1081 && !remote);
+    // A shortcut stays on the usual path even after its modifier comes up.
+    assert(!grave.handle(true, false, true, stroke));
+    assert(!grave.handle(true, true, false, stroke));
+    assert(!grave.handle(false, false, false, stroke));
+    assert(strokes == 1081);
+    // Queue failure after down. Do not enqueue more downs before recovery.
+    auto full = [&](bool down) { return down && stroke(true); };
+    assert(grave.handle(true, false, false, full) && grave.pendingUp && remote);
+    assert(grave.handle(true, true, false, full) && strokes == 1082);
+    assert(grave.flush(stroke) && !remote);
+    assert(grave.handle(false, false, false, stroke));
+    assert(grave.handle(true, false, false, [](bool){ return false; }));
+    assert(!grave.pendingUp && !remote);
+
     const int first = Glide::issue(-1);
     const int next = Glide::issue(1);
     const int latest = Glide::issue(-1);

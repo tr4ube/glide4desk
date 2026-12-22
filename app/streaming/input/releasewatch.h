@@ -4,6 +4,39 @@
 #include <unordered_map>
 
 namespace Glide {
+// Bound each grave/tilde text stroke to one down/up pair. Only local
+// repeats may generate more pairs. Shortcuts keep native hold semantics.
+struct GraveTap {
+    bool typing = false;
+    bool pendingUp = false;
+
+    template<typename Send>
+    bool flush(Send send) {
+        if (pendingUp && send(false)) pendingUp = false;
+        return !pendingUp;
+    }
+
+    template<typename Send>
+    bool handle(bool down, bool repeat, bool shortcut, Send send) {
+        if (!flush(send)) {
+            if (!down) typing = false;
+            return true;
+        }
+        if (!down) {
+            const bool consumed = typing;
+            typing = false;
+            return consumed;
+        }
+        if (!repeat) typing = !shortcut;
+        if (!typing) return false;
+        if (!shortcut && send(true)) {
+            pendingUp = true;
+            flush(send);
+        }
+        return true;
+    }
+};
+
 // Only consider keys already forwarded by this input session. Require two
 // separate observations of an up state. Time alone never releases a key.
 class ReleaseWatch {

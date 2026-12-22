@@ -192,6 +192,12 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     }
 }
 
+static bool sendGrave(bool down, char modifiers = 0)
+{
+    return LiSendKeyboardEvent2(short(0x80C0), down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
+                                down ? modifiers : 0, 0) == 0;
+}
+
 void SdlInputHandler::reconcileGlideInput()
 {
 #ifdef Q_OS_WIN
@@ -205,6 +211,8 @@ void SdlInputHandler::reconcileGlideInput()
         setCaptureActive(true);
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: restored input capture");
     }
+    // Retry a failed enqueue even if no physical keys remain down.
+    m_GraveTap.flush([](bool down) { return sendGrave(down); });
     if (m_KeysDown.isEmpty() || SDL_HasEvents(SDL_KEYDOWN, SDL_KEYUP)) return;
 
     const Uint32 now = SDL_GetTicks();
@@ -353,6 +361,17 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         }
     }
 
+#ifdef Q_OS_WIN
+    if (sc == SDL_SCANCODE_GRAVE && Glide::enabled.load() && isCaptureActive()) {
+        const auto mod = event->keysym.mod;
+        const bool shortcut = (mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI | KMOD_MODE)) != 0;
+        if (m_GraveTap.handle(event->state == SDL_PRESSED, event->repeat, shortcut,
+                [mod](bool down) { return sendGrave(down, (mod & KMOD_SHIFT) ? MODIFIER_SHIFT : 0); })) {
+            m_LastKeyChange = SDL_GetTicks();
+            return;
+        }
+    }
+#endif
     if (event->repeat) return;
 
     // Check for our special key combos
@@ -699,6 +718,8 @@ void SdlInputHandler::raiseAllKeys()
     m_GlideLeft = m_GlideRight = false;
     m_GlideWheel = {};
     m_ReleaseWatch.reset();
+    m_GraveTap.typing = false;
+    m_GraveTap.flush([](bool down) { return sendGrave(down); });
     if (m_KeysDown.isEmpty()) {
         return;
     }

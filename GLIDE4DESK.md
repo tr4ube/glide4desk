@@ -62,3 +62,7 @@ cl /std:c++17 /EHsc tests\glide\warp.cpp d3d11.lib && warp.exe
 ```
 
 The input test checks key ordering, modifier ownership, burst filtering and strip bounds. The WARP test checks rendered pixel positions in both directions, reversal and thirteen 60 Hz updates without fresh input frames. To test a live host, switch both ways and check the selected monitor lines in the Sunshine log. Confirm ordinary typing and unmodified vertical scrolling after releasing Shift.
+
+## Grave and tilde input on Windows
+
+During capture, the grave key with or without Shift sends one down/up pair per local press or repeat. This prevents a lost local release from starting indefinite host repeat. If the send queue rejects the release, the client retries it before another pair and during input reconciliation. Ctrl, Alt, AltGr and Windows shortcuts retain the normal key path. Repeat timing for this key follows the laptop. The mapping uses SDL_SCANCODE_GRAVE, so layouts that produce these characters using other keys are unaffected.

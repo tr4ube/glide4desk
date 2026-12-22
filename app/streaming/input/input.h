@@ -209,6 +209,7 @@ private:
     Uint32 m_LastKeyChange = 0;
     bool m_FollowDeferred = false;
     Glide::ReleaseWatch m_ReleaseWatch;
+    Glide::GraveTap m_GraveTap;
     bool m_CaptureRequested = false;
     Glide::Follow m_Follow;
     Glide::DisplayLoop m_GlideLoop;
