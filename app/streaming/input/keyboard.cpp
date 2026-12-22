@@ -342,6 +342,12 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     bool shouldNotConvertToScanCodeOnServer = false;
 
     auto sc = event->keysym.scancode;
+    if (sc == SDL_SCANCODE_M && m_MapKey.handle(event->state == SDL_PRESSED, event->repeat,
+            isCaptureActive() && Glide::arrowGesture(event->keysym.mod & KMOD_CTRL,
+                event->keysym.mod & KMOD_ALT, event->keysym.mod & KMOD_SHIFT,
+                event->keysym.mod & (KMOD_GUI | KMOD_MODE)), m_GlideLoop.current, SDL_GetTicks())) {
+        return;
+    }
     if (sc == SDL_SCANCODE_LEFT || sc == SDL_SCANCODE_RIGHT) {
         bool& consumed = sc == SDL_SCANCODE_LEFT ? m_GlideLeft : m_GlideRight;
         if (event->state == SDL_RELEASED && consumed) {
@@ -718,6 +724,8 @@ void SdlInputHandler::raiseAllKeys()
     m_GlideLeft = m_GlideRight = false;
     m_GlideWheel = {};
     m_ReleaseWatch.reset();
+    if (m_MapKey.held && Glide::remoteMode.load()) Glide::mapCommand.store('0');
+    m_MapKey = {};
     m_GraveTap.typing = false;
     m_GraveTap.flush([](bool down) { return sendGrave(down); });
     if (m_KeysDown.isEmpty()) {

@@ -4,6 +4,21 @@
 #include <vector>
 
 int main() {
+    Glide::MapKey map;
+    assert(!map.handle(true, false, true, 1, 0));
+    Glide::remoteMode.store(true);
+    assert(!map.handle(true, false, false, 1, 0));
+    assert(map.handle(true, false, true, 3, 100));
+    assert(Glide::mapCommand.exchange(0) == '3');
+    assert(map.handle(true, true, true, 2, 120));
+    assert(map.handle(false, false, false, 2, 150));
+    assert(!Glide::mapCommand.load());
+    assert(map.handle(true, false, true, 1, 200));
+    assert(Glide::mapCommand.exchange(0) == '1');
+    assert(map.handle(false, false, false, 1, 600));
+    assert(Glide::mapCommand.exchange(0) == '0');
+    Glide::remoteMode.store(false);
+
     // A lost physical up must leave Sunshine with no held text key.
     Glide::GraveTap grave;
     bool remote = false;

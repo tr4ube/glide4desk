@@ -38,7 +38,7 @@ The client sends the focus shortcut directly after the Sunshine switch on the sa
 
 ## Optional host notifications
 
-Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends one ASCII byte on change and repeats the current value every 250 ms. L/R signal focused output 1/2 in a two-display layout. A/B/C signal focused output 1/2/3 in a three-display layout. Lowercase indicates a pointer crossing. Each byte identifies the layout. Switching between layouts resets pending notifications. On niri, wrapping between the two ends sends two focus steps and a single video command. The client never sends input data on this channel.
+Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends an ASCII focus code on change and repeats the current value every 250 ms. L/R signal focused output 1/2 in a two-display layout. A/B/C signal focused output 1/2/3 in a three-display layout. Lowercase indicates a pointer crossing. Each byte identifies the layout. Switching between layouts resets pending notifications. On niri, wrapping between the two ends sends two focus steps and a single video command. The optional Remote Mode map adds the commands below.
 
 Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. Held modifiers, a drag, an inactive client or a recent slide defer it. Ordinary keys defer automatic follow for at most 400 ms after the most recent key change. They never veto a manual gesture. Without notifications, manual navigation stays available.
 
@@ -66,3 +66,7 @@ The input test checks key ordering, modifier ownership, burst filtering and stri
 ## Grave and tilde input on Windows
 
 During capture, the grave key with or without Shift sends one down/up pair per local press or repeat. This prevents a lost local release from starting indefinite host repeat. If the send queue rejects the release, the client retries it before another pair and during input reconciliation. Ctrl, Alt, AltGr and Windows shortcuts retain the normal key path. Repeat timing for this key follows the laptop. The mapping uses SDL_SCANCODE_GRAVE, so layouts that produce these characters using other keys are unaffected.
+
+## Remote Mode map
+
+The updated companion prefixes focus bytes with + when its host-side map is available and - otherwise. While input is captured and the companion advertises the map, Ctrl + Alt + M toggles it on the current Sunshine display. Holding M for 400 ms or longer dismisses the map on release. The client sends only ASCII 1, 2 or 3 to toggle a map or 0 to close. Map clicks travel through the regular Moonlight input path. The host controls its own dimming policy independently. Pointer edge distance is unchanged.

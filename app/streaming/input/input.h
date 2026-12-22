@@ -210,6 +210,7 @@ private:
     bool m_FollowDeferred = false;
     Glide::ReleaseWatch m_ReleaseWatch;
     Glide::GraveTap m_GraveTap;
+    Glide::MapKey m_MapKey;
     bool m_CaptureRequested = false;
     Glide::Follow m_Follow;
     Glide::DisplayLoop m_GlideLoop;

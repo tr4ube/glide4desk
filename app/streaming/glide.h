@@ -10,6 +10,30 @@ inline std::atomic<bool> enabled{false};
 inline std::atomic<int> request{0};
 inline bool focusHost = false; // Main input thread only.
 inline std::atomic<int> pendingMouse{0};
+// The companion advertises its local map only during Remote Mode.
+// Send a display number to toggle it or zero to dismiss it.
+inline std::atomic<bool> remoteMode{false};
+inline std::atomic<char> mapCommand{0};
+
+struct MapKey {
+    bool held = false;
+    uint32_t since = 0;
+
+    bool handle(bool down, bool repeat, bool shortcut, int display, uint32_t now) {
+        if (!down && held) {
+            if (now - since >= 400 && remoteMode.load()) mapCommand.store('0');
+            held = false;
+            return true;
+        }
+        if (repeat) return held;
+        if (!down || !shortcut || !remoteMode.load() || display < 1 || display > 3) return false;
+        held = true;
+        since = now;
+        mapCommand.store(char('0' + display));
+        return true;
+    }
+};
+
 constexpr int mouseEvent = 201;
 constexpr int focusEvent = 202;
 enum class Cause { Manual, Window, Pointer };
