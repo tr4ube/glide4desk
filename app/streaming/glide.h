@@ -14,21 +14,40 @@ constexpr int mouseEvent = 201;
 constexpr int focusEvent = 202;
 enum class Cause { Manual, Window, Pointer };
 
+// Sunshine numbers are one-based. A/B/C are F1/F2/F3 with the extra
+// display on the left. L/R retain the original two-display protocol.
+inline int outputFor(char code) {
+    switch (code) {
+    case 'L': case 'l': case 'A': case 'a': return 1;
+    case 'R': case 'r': case 'B': case 'b': return 2;
+    case 'C': case 'c': return 3;
+    default: return 0;
+    }
+}
+
+inline bool triple(char code) {
+    return (code >= 'A' && code <= 'C') || (code >= 'a' && code <= 'c');
+}
+
 // Uppercase follows a newly focused window. Lowercase preserves the cursor
 // that has already crossed the physical boundary. Coalesce delayed echoes.
 struct Follow {
+    // Pointer-only switches and native F keys can leave keyboard focus
+    // on a different display from the video.
+    int focused = 1;
     int seen = 0;
     int pending = 0;
     Cause cause = Cause::Manual;
 
     int observe(char code, int current, bool blocked) {
-        int output = code=='L' || code=='l' ? -1 : code=='R' || code=='r' ? 1 : 0;
+        int output = outputFor(code);
         if (!output) return 0;
         if (seen != output) {
             seen = output;
             pending = output;
         }
-        cause = (code=='L' || code=='R') ? Cause::Window : Cause::Pointer;
+        cause = (code >= 'A' && code <= 'Z') ? Cause::Window : Cause::Pointer;
+        if (cause == Cause::Window && (pending || output == current)) focused = output;
         if (output == current) pending = 0;
         if (blocked || !pending) return 0;
         pending = 0;
@@ -44,10 +63,10 @@ inline int issue(int direction) {
     return direction * sequence;
 }
 
-inline int landingX(int output) {
+inline int landingX(int output, bool three) {
     // Stay inside the left display even on desktops with a vacant leading
     // output slot. Sunshine and the compositor can use different origins.
-    return output < 0 ? 250 : 500;
+    return !three && output == 1 ? 250 : 500;
 }
 
 struct Wheel {
@@ -104,12 +123,13 @@ struct NavigationKeys {
     }
 };
 
-// Sunshine checks the physical modifier state *before* processing F1/F2.
+// Sunshine checks the physical modifier state *before* processing F1/F2/F3.
 // Never release a modifier that was already held by the user.
 template<typename Send>
-bool switchDisplay(int direction, bool shiftHeld, Send send, bool chordHeld = false) {
+bool switchDisplay(int output, bool shiftHeld, Send send, bool chordHeld = false) {
     constexpr int shift = 0xA0, ctrl = 0xA2, alt = 0xA4;
-    const int fn = direction < 0 ? 0x70 : 0x71;
+    if (output < 1 || output > 3) return false;
+    const int fn = 0x6f + output;
     const bool addedShift = !shiftHeld && send(shift, true);
     const bool ready = shiftHeld || addedShift;
     const bool addedCtrl = !chordHeld && ready && send(ctrl, true);
@@ -122,21 +142,32 @@ bool switchDisplay(int direction, bool shiftHeld, Send send, bool chordHeld = fa
     return sent;
 }
 
-// Sunshine selects absolute outputs. In a two-output ring the opposite
-// monitor is the destination for either gesture. Only the animation uses
-// gesture direction. Each new stream starts on the configured first output.
+// Physical positions relative to F1. Sunshine numbers are not coordinates.
 struct DisplayLoop {
-    int current = -1;
+    int current = 1;
+    bool three = false;
     uint32_t lastStep = 0;
+
+    static int position(int output) {
+        return output == 3 ? -1 : output - 1;
+    }
+
+    int neighbor(int direction) const {
+        const int x = position(current) + direction;
+        if (x > 1) return three ? 3 : 1;
+        if (x < (three ? -1 : 0)) return 2;
+        return x == -1 ? 3 : x + 1;
+    }
 
     bool canRepeat(uint32_t now) const {
         return now - lastStep >= 420;
     }
 
     template<typename Send>
-    bool advance(bool shiftHeld, uint32_t now, Send send, bool chordHeld = false) {
-        if (!switchDisplay(-current, shiftHeld, send, chordHeld)) return false;
-        current = -current;
+    bool select(int output, bool shiftHeld, uint32_t now, Send send, bool chordHeld = false) {
+        if (output == current || (output == 3 && !three) ||
+            !switchDisplay(output, shiftHeld, send, chordHeld)) return false;
+        current = output;
         lastStep = now;
         return true;
     }
@@ -178,6 +209,21 @@ bool focusWithCtrlAlt(int output, bool leftAlt, bool rightAlt, Send send) {
     if (liftedRight) send(0xa5, true);
     if (liftedLeft) send(0xa4, true);
     return sent;
+}
+
+// niri clamps at the edges. Wrap via the middle without requesting
+// intermediate video, preserving the user's physical modifiers each time.
+template<typename Send>
+bool focusTarget(int from, int to, const NavigationKeys& keys, Send send) {
+    int distance = DisplayLoop::position(to) - DisplayLoop::position(from);
+    const int step = distance < 0 ? -1 : 1;
+    for (; distance; distance -= step) {
+        const bool sent = keys.chordHeld()
+                ? focusWithCtrlAlt(step, keys.leftAlt, keys.rightAlt, send)
+                : focusDisplay(step, keys.leftShift, keys.rightShift, send);
+        if (!sent) return false;
+    }
+    return true;
 }
 
 // Each strip is a 1:1 GPU copy. The two rectangles cover the entire surface.

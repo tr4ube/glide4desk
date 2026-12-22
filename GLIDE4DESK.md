@@ -1,6 +1,6 @@
 # glide4desk for Moonlight Qt
 
-This Windows fork uses Sunshine's existing two-monitor shortcuts. The host captures a single display at a time. No new service, pairing protocol, or virtual display is required.
+This Windows fork uses Sunshine's existing monitor shortcuts. The host captures a single display at a time. No new service, pairing protocol, or virtual display is required.
 
 Use the upstream Windows build instructions with the same Qt runtime as your build. In a separate deployment directory rename the built Moonlight.exe to glide4desk.exe and copy in scripts/GlidePlus.cmd. Standard installs share Moonlight settings and pairings. Leave the original installation intact and disconnect an existing stream before switching clients.
 
@@ -10,9 +10,9 @@ Direct launches, including taskbar pins, read an optional `glide4desk.ini` besid
 
 ## Controls
 
-Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the two displays. A burst of wheel ticks triggers one request. Holding Ctrl + Alt + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
+Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the active displays. A burst of wheel ticks triggers one request. Holding Ctrl + Alt + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
 
-Each stream starts with the first Sunshine output assumed active. The client alternates F2 and F1 and tracks successful enqueueing of switch commands. Pointer and focus follow the target independently of slide direction. If the server starts on another output or a switch is lost, use Ctrl + Alt + Shift + F1 or F2 to resynchronize. Check the host monitor list if physical order differs.
+Each stream starts with the first Sunshine output assumed active. The default order is F1, F2. With the three-display companion it is F3, F1, F2 from left to right. The client tracks successful enqueueing of switch commands. Pointer and focus follow the target independently of slide direction. If the server starts on another output or a switch is lost, use Ctrl + Alt + Shift + F1, F2 or F3 to resynchronize. Check the host monitor list if physical order differs.
 
 GlidePlus.cmd also enables these bindings for its process only.
 
@@ -26,19 +26,19 @@ These bindings consume the corresponding application inputs, including browser h
 
 ## Pointer follow
 
-On Windows D3D11VA the start of a slide also sends a single absolute pointer sample through Moonlight. Relative control resumes immediately. The first output uses 25% width and the second 50%, both at mid-height. This keeps the first target away from the boundary on layouts with an unused leading output slot. Actual placement depends on the host input mapping. Absolute mode instead replays the current mouse position with letterbox compensation. Set GLIDE4DESK_FOLLOW=0 before launch to disable this behavior.
+On Windows D3D11VA the start of a slide also sends a single absolute pointer sample through Moonlight. Relative control resumes immediately. Three displays use the center. With two displays the first output uses 25% width and the second 50%, both at mid-height. This keeps the first target away from the boundary on layouts with an unused leading output slot. Actual placement depends on the host input mapping. Absolute mode instead replays the current mouse position with letterbox compensation. Set GLIDE4DESK_FOLLOW=0 before launch to disable this behavior.
 
 The client cancels pending repositioning on focus loss, a new click or a superseding request. The host does not send an output acknowledgement. The first intra frame or a short timeout provides the timing cue.
 
 ## Optional niri keyboard focus
 
-For a two-output niri host with F1 on the left and F2 on the right, set `GLIDE4DESK_FOCUS_HOST` to the exact host name shown by Moonlight before starting this client. This is off by default. Only use it if Ctrl+Super+Left and Ctrl+Super+Right focus the respective monitors in the host compositor. Do not combine it with host-side automatic focus switching.
+For niri with F1 and F2 and optionally F3 to their left, set `GLIDE4DESK_FOCUS_HOST` to the exact host name shown by Moonlight before starting this client. This is off by default. Only use it if Ctrl+Super+Left and Ctrl+Super+Right focus the respective monitors in the host compositor. Do not combine it with host-side automatic focus switching.
 
 The client sends the focus shortcut directly after the Sunshine switch on the same ordered keyboard queue. For the arrow gesture, it keeps Ctrl held and temporarily releases and restores Alt during the focus chord. For Shift + wheel, it temporarily releases and restores Shift. Release Shift before pressing Alt+2, since Alt+Shift+2 may move a window. Dragging skips focus follow. This uses no simulated mouse clicks.
 
 ## Optional host notifications
 
-Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends one ASCII byte on change and repeats the current value every 250 ms. L/R signal focused output 1/2, l/r signal a pointer crossing. No other messages are accepted. The client never sends input data on this channel.
+Set GLIDE4DESK_FOLLOW_IP to a trusted Tailscale IPv4 address in addition to GLIDE4DESK_FOCUS_HOST. The input session then listens to that host over TCP 18767. The companion must restrict connections to the paired Tailscale peer. It sends one ASCII byte on change and repeats the current value every 250 ms. L/R signal focused output 1/2 in a two-display layout. A/B/C signal focused output 1/2/3 in a three-display layout. Lowercase indicates a pointer crossing. Each byte identifies the layout. Switching between layouts resets pending notifications. On niri, wrapping between the two ends sends two focus steps and a single video command. The client never sends input data on this channel.
 
 Window activation selects the corresponding video and follows with the pointer. A pointer crossing changes only video. Automatic switches do not send the compositor focus chord back. A manual switch cancels pending follow. Held modifiers, a drag, an inactive client or a recent slide defer it. Ordinary keys defer automatic follow for at most 400 ms after the most recent key change. They never veto a manual gesture. Without notifications, manual navigation stays available.
 

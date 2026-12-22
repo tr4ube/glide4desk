@@ -13,24 +13,24 @@ int main() {
     assert(!Glide::pendingMouse.compare_exchange_strong(stale, 0));
     assert(Glide::pendingMouse.load() == latest);
     // Two adjacent displays with an unused slot before the first output.
-    assert((1000+Glide::landingX(first))*2 < 3000);
-    assert((2000+Glide::landingX(next))*2 > 3000);
+    assert((1000+Glide::landingX(1,false))*2 < 3000);
+    assert((2000+Glide::landingX(2,false))*2 > 3000);
 
     // Simulate a lost release before an output change. A single missed
     // sample must not revoke a real hold, including a held Shift gesture.
     Glide::ReleaseWatch watch;
     constexpr uint32_t staleKey = 0x8041, shift = 0x80a0;
     Glide::Follow deferred;
-    assert(deferred.observe('L', -1, false) == 0);
+    assert(deferred.observe('L', 1, false) == 0);
     assert(!watch.released(staleKey, false, 200));
     assert(!watch.released(shift, true, 200));
-    assert(deferred.observe('R', -1, true) == 0);
+    assert(deferred.observe('R', 1, true) == 0);
     assert(!watch.released(staleKey, false, 350));
     assert(watch.released(staleKey, false, 400));
     assert(!watch.released(shift, true, 400));
     watch.forget(staleKey);
-    assert(deferred.observe('R', -1, false) == 1);
-    assert(deferred.observe('R', 1, false) == 0);
+    assert(deferred.observe('R', 1, false) == 2);
+    assert(deferred.observe('R', 2, false) == 0);
     // A retry after an unsuccessful release, a re-press, a capture reset,
     // and the 32-bit tick rollover all preserve the grace period.
     assert(!watch.released(staleKey, false, 600));
@@ -84,8 +84,8 @@ int main() {
             return true;
         };
         for (unsigned i=1; i<=6; ++i) {
-            assert(ring.advance(false, i*500, sendHeld, true));
-            assert(Glide::focusWithCtrlAlt(ring.current, altMask&1, altMask&2, sendHeld));
+            assert(ring.select(ring.neighbor(1), false, i*500, sendHeld, true));
+            assert(Glide::focusWithCtrlAlt(ring.current == 1 ? -1 : 1, altMask&1, altMask&2, sendHeld));
             assert(down[0xa2] && down[0xa4]==bool(altMask&1) && down[0xa5]==bool(altMask&2));
         }
         sendHeld(0xa2, false);
@@ -107,10 +107,10 @@ int main() {
         assert(!stuck.deferFollow(1400, 1000));
         assert(!stuck.deferFollow(500, 0xfffffff0u));
         Glide::Follow flow;
-        assert(flow.observe('l', 1, stuck.deferFollow(1050, 1000)) == 0);
-        assert(flow.observe('l', 1, stuck.deferFollow(1400, 1000)) == -1);
+        assert(flow.observe('l', 2, stuck.deferFollow(1050, 1000)) == 0);
+        assert(flow.observe('l', 2, stuck.deferFollow(1400, 1000)) == 1);
         assert(flow.cause == Glide::Cause::Pointer);
-        assert(flow.observe('R', -1, stuck.deferFollow(3000, 1000)) == 1);
+        assert(flow.observe('R', 1, stuck.deferFollow(3000, 1000)) == 2);
         assert(flow.cause == Glide::Cause::Window);
         auto wheelShift = stuck;
         wheelShift.add(0xa0);
@@ -124,22 +124,22 @@ int main() {
     }
 
     Glide::Follow follow;
-    assert(follow.observe('L', -1, false) == 0);
-    assert(follow.observe('R', -1, false) == 1);
+    assert(follow.observe('L', 1, false) == 0);
+    assert(follow.observe('R', 1, false) == 2);
     assert(follow.cause == Glide::Cause::Window);
-    assert(follow.observe('R', 1, false) == 0);
-    assert(follow.observe('l', 1, false) == -1);
+    assert(follow.observe('R', 2, false) == 0);
+    assert(follow.observe('l', 2, false) == 1);
     assert(follow.cause == Glide::Cause::Pointer);
-    assert(follow.observe('L', -1, false) == 0);
-    assert(follow.observe('r', -1, true) == 0);
-    assert(follow.observe('r', -1, false) == 1);
-    assert(follow.observe('?', -1, false) == 0);
+    assert(follow.observe('L', 1, false) == 0);
+    assert(follow.observe('r', 1, true) == 0);
+    assert(follow.observe('r', 1, false) == 2);
+    assert(follow.observe('?', 1, false) == 0);
     // Ignore a repeated old target after a manual switch and coalesce
     // notifications during a drag or a rapid round trip.
-    assert(follow.observe('r', -1, false) == 0);
-    assert(follow.observe('L', -1, true) == 0);
-    assert(follow.observe('R', -1, true) == 0);
-    assert(follow.observe('L', -1, false) == 0);
+    assert(follow.observe('r', 1, false) == 0);
+    assert(follow.observe('L', 1, true) == 0);
+    assert(follow.observe('R', 1, true) == 0);
+    assert(follow.observe('L', 1, false) == 0);
     assert(follow.pending == 0);
 
     Glide::Wheel wheel;
@@ -154,13 +154,13 @@ int main() {
         events.push_back(down ? vk : -vk);
         return true;
     };
-    assert(Glide::switchDisplay(-1, true, send));
+    assert(Glide::switchDisplay(1, true, send));
     assert((events == std::vector<int>{0xa2,0xa4,0x70,-0x70,-0xa4,-0xa2}));
     events.clear();
-    assert(Glide::switchDisplay(1, false, send));
+    assert(Glide::switchDisplay(2, false, send));
     assert((events == std::vector<int>{0xa0,0xa2,0xa4,0x71,-0x71,-0xa4,-0xa2,-0xa0}));
     events.clear();
-    assert(!Glide::switchDisplay(1, true, [&](int vk, bool down) {
+    assert(!Glide::switchDisplay(2, true, [&](int vk, bool down) {
         return vk != 0xa4 && send(vk,down);
     }));
     assert((events == std::vector<int>{0xa2,-0xa2}));
@@ -168,37 +168,80 @@ int main() {
     Glide::Follow retry;
     Glide::DisplayLoop sendLoop;
     const int request = retry.observe('R', sendLoop.current, false);
-    assert(request == 1);
-    if (!sendLoop.advance(false, 1000, [](int, bool){return false;})) retry.pending = request;
-    assert(sendLoop.current == -1);
-    assert(retry.observe('R', sendLoop.current, false) == 1);
-    assert(sendLoop.advance(false, 1250, send) && sendLoop.current == 1);
+    assert(request == 2);
+    if (!sendLoop.select(request, false, 1000, [](int, bool){return false;})) retry.pending = request;
+    assert(sendLoop.current == 1);
+    assert(retry.observe('R', sendLoop.current, false) == 2);
+    assert(sendLoop.select(request, false, 1250, send) && sendLoop.current == 2);
     assert(retry.observe('R', sendLoop.current, false) == 0);
 
-    // Repeated gestures wrap in both directions. F-key, pointer and
-    // focus all follow the destination, but the slide follows the gesture.
-    for (int direction : {-1, 1}) {
-        Glide::DisplayLoop loop;
-        assert(loop.current == -1);
-        for (unsigned i=0; i<8; ++i) {
-            const int target = i%2 ? -1 : 1;
-            events.clear();
-            assert(loop.advance(true, 1000+i*500, send));
-            assert(loop.current == target);
-            assert(events.at(2) == (target < 0 ? 0x70 : 0x71));
-            assert(Glide::landingX(loop.current) == (target < 0 ? 250 : 500));
-            assert((Glide::issue(direction) > 0) == (direction > 0));
-            events.clear();
-            assert(Glide::focusDisplay(loop.current,true,false,send));
-            assert(events.at(3) == (target < 0 ? 0x25 : 0x27));
-            assert(!loop.canRepeat(1419+i*500));
-            assert(loop.canRepeat(1420+i*500));
+    for (char code : {'A','B','C','a','b','c'}) {
+        Glide::Follow autoFollow;
+        assert(Glide::triple(code));
+        const int output = (code >= 'a' ? code - 'a' : code - 'A') + 1;
+        const int current = output == 1 ? 3 : 1;
+        assert(autoFollow.observe(code, current, true) == 0);
+        assert(autoFollow.observe(code, current, false) == output);
+        assert(autoFollow.cause == (code >= 'a' ? Glide::Cause::Pointer : Glide::Cause::Window));
+    }
+    assert(!Glide::triple('L') && !Glide::triple('r') && !Glide::outputFor('D'));
+    for (bool three : {false, true}) {
+        for (int direction : {-1, 1}) {
+            Glide::DisplayLoop loop;
+            loop.three = three;
+            int x = three ? 1 : 0;
+            const int order[] = {3,1,2};
+            const int count = three ? 3 : 2;
+            for (unsigned i=0; i<12; ++i) {
+                const int previous = x;
+                x = (x + direction + count) % count;
+                const int target = order[x + !three];
+                events.clear();
+                assert(loop.neighbor(direction) == target);
+                assert(loop.select(target,true,1000+i*500,send));
+                assert(loop.current == target && events.at(2) == 0x6f + target);
+                assert(Glide::landingX(target,three) == (!three && target==1 ? 250 : 500));
+                assert((Glide::issue(direction) > 0) == (direction > 0));
+                const int distance = loop.position(target) - loop.position(order[previous + !three]);
+                assert(distance == x - previous);
+                assert(!loop.canRepeat(1419+i*500) && loop.canRepeat(1420+i*500));
+            }
+            assert(!loop.select(loop.neighbor(direction),true,8000,[](int,bool){return false;}));
+            assert(loop.current == 1);
+            loop.current = 3;
+            loop.three = false;
+            assert(loop.neighbor(1) == 1 && loop.neighbor(-1) == 2);
+            assert(loop.select(2, false, 9000, send));
+            assert(!loop.select(3, false, 9500, send));
         }
-        assert(!loop.advance(true, 6000, [](int,bool){ return false; }));
-        assert(loop.current == -1);
-        loop.current = 1; // Native F2 shortcut
-        assert(loop.advance(false, 7000, send));
-        assert(loop.current == -1);
+    }
+
+    Glide::Follow pointer;
+    assert(pointer.observe('C',1,false) == 3 && pointer.focused == 3);
+    assert(pointer.observe('b',3,false) == 2 && pointer.focused == 3);
+    for (int from : {3,1,2}) for (int to : {3,1,2}) for (bool chord : {false,true}) {
+        Glide::NavigationKeys keys;
+        keys.ctrl = keys.leftAlt = chord;
+        keys.rightShift = !chord;
+        int position = Glide::DisplayLoop::position(from);
+        int moves = 0;
+        bool down[256]{};
+        down[0xa2] = down[0xa4] = chord;
+        down[0xa1] = !chord;
+        auto key = [&](int vk, bool pressed) {
+            assert(down[vk] != pressed);
+            down[vk] = pressed;
+            if (pressed && (vk == 0x25 || vk == 0x27)) {
+                assert(down[0xa2] && down[0x5b] && !down[0xa4] && !down[0xa1]);
+                position += vk == 0x25 ? -1 : 1;
+                ++moves;
+            }
+            return true;
+        };
+        assert(Glide::focusTarget(from,to,keys,key));
+        assert(position == Glide::DisplayLoop::position(to));
+        assert(moves == (from==to ? 0 : from+to==5 ? 2 : 1));
+        assert(down[0xa2]==chord && down[0xa4]==chord && down[0xa1]!=chord && !down[0x5b]);
     }
 
     // A workspace shortcut immediately following a switch must see only Alt.
@@ -222,7 +265,7 @@ int main() {
                 }
                 return true;
             };
-            assert(Glide::switchDisplay(dir, shiftMask != 0, key));
+            assert(Glide::switchDisplay(dir < 0 ? 1 : 2, shiftMask != 0, key));
             assert(Glide::focusDisplay(dir, shiftMask & 1, shiftMask & 2, key));
             assert(stage == 2);
             if (shiftMask & 1) key(0xa0, false);

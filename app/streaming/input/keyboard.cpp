@@ -263,6 +263,12 @@ void SdlInputHandler::followHost(char code)
     const bool buttons = SDL_GetMouseState(nullptr, nullptr) != 0;
     const bool keys = navigationKeys().deferFollow(now, m_LastKeyChange);
     const bool blocked = !capture || buttons || keys || !m_GlideLoop.canRepeat(now);
+    if (m_GlideLoop.three != Glide::triple(code)) {
+        m_GlideLoop.three = Glide::triple(code);
+        m_Follow = {};
+        Glide::pendingMouse.store(0);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: %d displays", m_GlideLoop.three ? 3 : 2);
+    }
     const int output = m_Follow.observe(code, m_GlideLoop.current, blocked);
     if (output && !glideTo(output, m_Follow.cause)) {
         // Retain the request for the next heartbeat on temporary send failure.
@@ -277,8 +283,13 @@ void SdlInputHandler::followHost(char code)
     }
 }
 
-bool SdlInputHandler::glideTo(int direction, Glide::Cause cause)
+bool SdlInputHandler::glideTo(int request, Glide::Cause cause)
 {
+    const bool manual = cause == Glide::Cause::Manual;
+    const int output = manual ? m_GlideLoop.neighbor(request) : request;
+    const int distance = Glide::DisplayLoop::position(output) - Glide::DisplayLoop::position(m_GlideLoop.current);
+    const int step = distance < 0 ? -1 : 1;
+    const int direction = manual ? request : step;
     const auto keys = navigationKeys();
     if (!keys.manualAllowed()) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: conflicting modifiers");
@@ -291,8 +302,7 @@ bool SdlInputHandler::glideTo(int direction, Glide::Cause cause)
                                     down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                                     extended ? MODIFIER_EXTENDED : 0, 0) == 0;
     };
-    if (m_GlideLoop.advance(keys.shifted(), SDL_GetTicks(), sendKey, chordHeld)) {
-        const int output = m_GlideLoop.current;
+    if (m_GlideLoop.select(output, keys.shifted(), SDL_GetTicks(), sendKey, chordHeld)) {
         int ticket = Glide::issue(direction);
         const bool dragging = (SDL_GetMouseState(nullptr, nullptr) &
                                (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0;
@@ -302,14 +312,14 @@ bool SdlInputHandler::glideTo(int direction, Glide::Cause cause)
         // back to the compositor or warp a pointer crossing to the center.
         if (cause == Glide::Cause::Manual) m_Follow.pending = 0;
         if (cause == Glide::Cause::Manual && Glide::focusHost && !dragging) {
-            bool sent = chordHeld ? Glide::focusWithCtrlAlt(output, keys.leftAlt, keys.rightAlt, sendKey)
-                                  : Glide::focusDisplay(output, keys.leftShift, keys.rightShift, sendKey);
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus %s %s",
-                        output < 0 ? "left" : "right", sent ? "queued" : "failed");
+            const bool sent = Glide::focusTarget(m_Follow.focused, output, keys, sendKey);
+            if (sent) m_Follow.focused = output;
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: focus F%d %s",
+                        output, sent ? "queued" : "failed");
         }
         Glide::pendingMouse.store(cause == Glide::Cause::Pointer || dragging || qgetenv("GLIDE4DESK_FOLLOW") == "0" ? 0 : ticket);
         Glide::request.store(ticket);
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", output < 0 ? 1 : 2);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: requested F%d", output);
         return true;
     }
     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "glide4desk: switch could not be queued");
@@ -674,9 +684,11 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
                                       modifiers, flags);
     // Preserve the native shortcuts as explicit resynchronization points.
     if (result == 0 && Glide::enabled.load() && event->state == SDL_PRESSED &&
-            (sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2) &&
+            (sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2 || sc == SDL_SCANCODE_F3) &&
             (modifiers & MODIFIER_CTRL) && (modifiers & MODIFIER_ALT) && (modifiers & MODIFIER_SHIFT)) {
-        m_GlideLoop.current = sc == SDL_SCANCODE_F1 ? -1 : 1;
+        m_GlideLoop.current = 1 + sc - SDL_SCANCODE_F1;
+        if (m_GlideLoop.current == 3) m_GlideLoop.three = true;
+        m_Follow.pending = 0;
         Glide::pendingMouse.store(0);
     }
 }

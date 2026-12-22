@@ -39,7 +39,7 @@ protected:
                     if (data.isEmpty()) break;
                     received = SDL_GetTicks();
                     const char code = data.at(data.size()-1);
-                    if (code!='L' && code!='R' && code!='l' && code!='r') continue;
+                    if (!Glide::outputFor(code)) continue;
                     SDL_Event event{};
                     event.type = SDL_USEREVENT;
                     event.user.code = Glide::focusEvent;

@@ -136,7 +136,7 @@ void SdlInputHandler::followGlide(int ticket)
     else {
         // The protocol subtracts one from the reference dimensions. Only this
         // one sample is absolute. Subsequent motion stays relative as usual.
-        LiSendMousePositionEvent(short(Glide::landingX(m_GlideLoop.current)), 500, 1001, 1001);
+        LiSendMousePositionEvent(short(Glide::landingX(m_GlideLoop.current, m_GlideLoop.three)), 500, 1001, 1001);
     }
 }
 
