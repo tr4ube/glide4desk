@@ -20,6 +20,9 @@ int main(int argc, char** argv) {
     auto bars=paintBars(1920,60,sample,1,30,24,3,false);
     assert(bars.width()==1920 && bars.height()==120);
     assert(bars.pixelColor(0,0) != bars.pixelColor(0,119));
+    assert(bars==paintBars(1920,60,QByteArray(sample).replace("requested","off"),1,30,24,3,false));
+    assert(bars!=paintBars(1920,60,QByteArray(sample).replace("requested","degraded"),1,30,24,3,false));
+    assert(bars!=paintBars(1920,60,sample,3,30,24,3,false));
     if (argc>1) assert(bars.save(argv[1]));
     assert(!paintBars(900,32,sample,3,22,180,5,true).isNull());
     reader.feed("@"+QByteArray(8193,'a'),ask);
