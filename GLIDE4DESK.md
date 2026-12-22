@@ -1,8 +1,8 @@
-# glide4desk for Moonlight Qt
+# glide4desk · Windows client guide
 
-This Windows fork uses Sunshine's existing monitor shortcuts. The host captures a single display at a time. No new service, pairing protocol, or virtual display is required.
+[glide4desk](README.md) is an independent Windows fork of [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt) for navigating multiple Sunshine monitors from one screen. The host streams one display at a time. Manual two-display switching works with Sunshine alone. Automatic follow, the F3/F1/F2 layout, the workspace map and the letterbox bars require a separate niri companion, which is not included in this repository.
 
-Use the upstream Windows build instructions with the same Qt runtime as your build. In a separate deployment directory rename the built Moonlight.exe to glide4desk.exe and copy in scripts/GlidePlus.cmd. Standard installs share Moonlight settings and pairings. Leave the original installation intact and disconnect an existing stream before switching clients.
+Build the `glide4desk` branch using the [Windows requirements](UPSTREAM.md#windows-build-requirements) and [build steps](UPSTREAM.md#build-setup-steps). Extract the portable ZIP separately from stock Moonlight. Copy [glide4desk.ini](docs/glide4desk.ini) next to the executable to enable Ctrl + Alt + Left/Right. The build retains the filename `Moonlight.exe`. If using [GlidePlus.cmd](scripts/GlidePlus.cmd), rename it to `glide4desk.exe` and place the launcher beside it. Standard profiles share Moonlight settings and pairings. A `portable.dat` file selects portable settings.
 
 ## Windows shortcuts
 
@@ -10,7 +10,7 @@ Direct launches, including taskbar pins, read an optional `glide4desk.ini` besid
 
 ## Controls
 
-Run glide4desk.exe for Shift + wheel. Scroll up to slide left or down to slide right. Both directions wrap through the active displays. A burst of wheel ticks triggers one request. Holding Ctrl + Alt + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
+Shift + wheel works by default. Scroll up to slide left or down to slide right. Both directions wrap through the active displays. A burst of wheel ticks triggers one request. Holding Ctrl + Alt + an arrow repeats at most once per 420 ms after keyboard repeat starts. Individual taps are immediate.
 
 Each stream starts with the first Sunshine output assumed active. The default order is F1, F2. With the three-display companion it is F3, F1, F2 from left to right. The client tracks successful enqueueing of switch commands. Pointer and focus follow the target independently of slide direction. If the server starts on another output or a switch is lost, use Ctrl + Alt + Shift + F1, F2 or F3 to resynchronize. Check the host monitor list if physical order differs.
 
@@ -69,7 +69,7 @@ During capture, the grave key with or without Shift sends one down/up pair per l
 
 ## Remote Mode map
 
-The updated companion prefixes focus bytes with + when its host-side map is available and - otherwise. While input is captured and the companion advertises the map, Ctrl + Alt + M toggles it on the current Sunshine display. Holding M for 400 ms or longer dismisses the map on release. The client sends only ASCII 1, 2 or 3 to toggle a map or 0 to close. Map clicks travel through the regular Moonlight input path. The host controls its own dimming policy independently. Pointer edge distance is unchanged.
+The updated companion prefixes focus bytes with + when its host-side map is available and - otherwise. While input is captured and the companion advertises the map, Ctrl + Alt + M toggles it on the current Sunshine display. Holding M for 400 ms or longer dismisses the map on release. For map controls the client sends ASCII 1, 2 or 3 to toggle a map or 0 to close. Map clicks travel through the regular Moonlight input path. The host controls its own dimming policy independently. Pointer edge distance is unchanged.
 
 ## Letterbox bars (v14)
 

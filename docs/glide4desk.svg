@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">glide4desk</title>
+  <desc id="desc">Three monitors in physical order, with the middle desktop selected. Ctrl, Alt and the arrow keys move between them.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".36">
+      <stop stop-color="#c2edff"/><stop offset=".45" stop-color="#f5fcff"/><stop offset="1" stop-color="#9de3fd"/>
+    </linearGradient>
+    <linearGradient id="screen" x2=".9" y2=".8">
+      <stop stop-color="#168ed4"/><stop offset="1" stop-color="#58dafa"/>
+    </linearGradient>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.6" fill="#268cbe" opacity=".23"/>
+    </pattern>
+    <path id="star" d="M0 -22Q2 -2 20 0Q2 2 0 22Q-2 2 -20 0Q-2 -2 0 -22Z"/>
+    <g id="side">
+      <rect x="1" y="6" width="177" height="120" rx="11" fill="#3997c4" opacity=".2"/>
+      <rect width="177" height="120" rx="11" fill="#fff"/>
+      <rect x="7" y="7" width="163" height="106" rx="6" fill="#d7f3ff"/>
+      <path d="M69 127h39l5 12H64z" fill="#83b9d8"/>
+      <rect x="49" y="138" width="79" height="5" rx="2.5" fill="#fff"/>
+    </g>
+    <path id="arrow" d="M-7 -8L1 0L-7 8 M3 -8L11 0L3 8" stroke="#097fae" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  </defs>
+  <rect width="1200" height="340" rx="20" fill="url(#sky)"/>
+  <path d="M14 0H267L158 340H16Q0 340 0 320V20Q0 0 14 0Z" fill="url(#dots)"/>
+  <path d="M197 0H530L417 340H84Z" fill="white" opacity=".55"/>
+  <path d="M545 0H563L450 340H432ZM570 0H578L465 340H457Z" fill="#fff" opacity=".8"/>
+  <path d="M1162 0H1180Q1200 0 1200 20V320Q1200 340 1180 340H968Z" fill="url(#dots)"/>
+  <g fill="none" stroke="#fff" stroke-width="2.5" opacity=".75" transform="translate(816 179) rotate(-14)">
+    <ellipse rx="383" ry="123"/><ellipse rx="396" ry="134" stroke-dasharray="90 12 3 12"/>
+  </g>
+  <g font-family="DejaVu Sans,Arial,sans-serif" fill="#193957">
+    <g transform="translate(61 76) skewX(-14)">
+      <rect width="8" height="19" rx="2" fill="#0783c3"/><rect x="13" width="8" height="19" rx="2" fill="#20c4eb"/><rect x="26" width="8" height="19" rx="2" fill="#73ddfb"/>
+    </g>
+    <text x="106" y="91" font-size="14" font-weight="bold" letter-spacing="2.4" fill="#11688e">MOONLIGHT QT FORK</text>
+    <text x="49" y="167" font-size="69" font-weight="bold" letter-spacing="-4">glide<tspan fill="#008aca">4</tspan>desk</text>
+    <text x="56" y="210" font-size="21" font-weight="bold">Three monitors. One laptop.</text>
+    <text x="57" y="254" font-size="15" letter-spacing="1.5" fill="#367293">SUNSHINE   /   WINDOWS   /   NIRI</text>
+    <use xlink:href="#side" x="505" y="108"/>
+    <g fill="#8dcfe9">
+      <rect x="521" y="125" width="41" height="85" rx="4"/>
+      <rect x="569" y="125" width="96" height="22" rx="4" fill="white"/>
+      <rect x="569" y="153" width="96" height="57" rx="4" fill="#b1e5f9"/>
+      <path d="M530 138h22m-22 12h16m-16 12h19" stroke="white" stroke-width="4"/>
+    </g>
+    <use xlink:href="#side" x="967" y="108"/>
+    <g transform="translate(1055 168)">
+      <circle r="36" fill="#96d9f4"/><circle r="26" fill="#fff"/><path d="M-6 -11L12 0L-6 11Z" fill="#129cda"/>
+    </g>
+    <rect x="682" y="98" width="286" height="176" rx="16" fill="#3187ae" opacity=".2"/>
+    <rect x="682" y="89" width="286" height="178" rx="15" fill="#193957"/>
+    <rect x="691" y="98" width="268" height="160" rx="8" fill="url(#screen)"/>
+    <path d="M691 222L771 173L810 193L888 137L959 173V250Q959 258 951 258H699Q691 258 691 250Z" fill="#a1edff"/>
+    <path d="M691 242L787 211L828 228L959 193V250Q959 258 951 258H699Q691 258 691 250Z" fill="#e1faff"/>
+    <path d="M661 266H989L980 274Q975 278 968 278H682Q674 278 670 274Z" fill="#32638a"/>
+    <path d="M792 266H858L852 270H798Z" fill="#abddf7"/>
+    <path d="M815 151l32 26-16 2-9 14Z" fill="#fff" stroke="#193957" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="815" cy="151" r="24" fill="none" stroke="white" stroke-width="2" opacity=".8"/>
+    <g text-anchor="middle" font-weight="bold" font-size="19" font-style="italic">
+      <text x="593" y="87" fill="#147da9">01</text><text x="1055" y="87" fill="#147da9">03</text>
+      <rect x="788" y="43" width="74" height="34" rx="7" fill="#193957" transform="rotate(-1 825 60)"/>
+      <text x="825" y="67" fill="#ffed76">02</text>
+    </g>
+    <use xlink:href="#arrow" transform="translate(712 64) scale(-1 1)"/>
+    <use xlink:href="#arrow" transform="translate(938 64)"/>
+    <use xlink:href="#star" x="464" y="107" fill="#20c4eb"/>
+    <use xlink:href="#star" x="1115" y="264" fill="white"/>
+    <use xlink:href="#star" transform="translate(1094 285) scale(.48)" fill="#ffe656"/>
+    <use xlink:href="#star" transform="translate(483 86) scale(.42)" fill="white"/>
+  </g>
+</svg>
